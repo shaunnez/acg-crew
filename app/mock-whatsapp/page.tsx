@@ -4,6 +4,8 @@ import { store } from "@/lib/store";
 import { NoAccess } from "../office-shell";
 import { Chat } from "./chat";
 
+export const metadata = { title: "Mock WhatsApp group · ACG roster" };
+
 /** A fake group chat for local use. No message leaves this computer. */
 export default async function MockWhatsApp() {
   // The text messages hold the office link, so only an office device can see this page.

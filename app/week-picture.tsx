@@ -33,7 +33,7 @@ export function weekPicture(data: CrewWeek, oneDay?: string | null): ImageRespon
             <div key={site.id} style={{ display: "flex", height: rowHeight, marginBottom: 8 }}>
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", width: 210, padding: "0 10px", background: "#fff", borderRadius: 8 }}>
                 <div style={{ display: "flex", fontWeight: 700 }}>{site.name}</div>
-                <div style={{ display: "flex", fontSize: 15, color: "#5B6066" }}>{site.startTime}</div>
+                <div style={{ display: "flex", fontSize: 15, color: "#5B6066" }}>{[site.startTime, site.shift === "night" && "Night shift"].filter(Boolean).join(" · ")}</div>
               </div>
               {cells.map((cell, i) => (
                 <div

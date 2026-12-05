@@ -3,6 +3,8 @@ import { isOffice } from "@/lib/auth";
 import { addDays, longLabel } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { copyLastWeek } from "./actions";
+import { ConfirmButton } from "./confirm-button";
+import { SubmitButton } from "./submit-button";
 
 const TABS = [
   { key: "board", href: "/", label: "Week by site" },
@@ -20,7 +22,7 @@ export function NoAccess() {
           <h1>Open the office link</h1>
           <p>This page changes the roster. Open the office link on this device one time. Then this device stays signed in.</p>
           {process.env.NODE_ENV !== "production" && (
-            <a className="btn primary big" href={`/o/${store().tokens().office}`}>Local test: open the office link</a>
+            <a className="btn primary big" style={{ height: "auto", minHeight: 52, whiteSpace: "normal" }} href={`/o/${store().tokens().office}`}>Local test: open the office link</a>
           )}
         </div>
       </div>
@@ -34,12 +36,14 @@ export async function OfficeShell(props: {
   active?: "board" | "planner" | "sites" | "people" | "access";
   /** Set on the week board. Adds the week switch and the week buttons. */
   week?: string;
+  /** The result of "Copy last week", from the address. A new result or a new week closes the question of the button. */
+  copied?: string;
   /** More controls for the right side of the bar. */
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (!(await isOffice())) return <NoAccess />;
-  const { active, week, extra, children } = props;
+  const { active, week, copied, extra, children } = props;
   // The setup pages have their own main heading in the card.
   const Title = active === "board" || active === "planner" ? "h1" : "div";
   return (
@@ -59,9 +63,12 @@ export async function OfficeShell(props: {
           </div>
           {week && (
             <div className="bar-group">
-              <form action={copyLastWeek}>
+              <form action={copyLastWeek} key={`${week}|${copied}`}>
                 <input type="hidden" name="week" value={week} />
-                <button className="btn ghost">Copy last week</button>
+                {/* The copy adds to the people who are there. So a week with people gets a question first. */}
+                {store().assignments(week).length > 0
+                  ? <ConfirmButton className="btn ghost" ask="This week already has people. Add the people of last week too?" yes="Yes, add them">Copy last week</ConfirmButton>
+                  : <SubmitButton className="btn ghost">Copy last week</SubmitButton>}
               </form>
               <Link className="btn amber" href={`/send?week=${week}`}>Send to WhatsApp group</Link>
             </div>

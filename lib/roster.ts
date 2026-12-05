@@ -83,26 +83,13 @@ export function longLabel(iso: string): string {
   return `${dayName(iso)} ${dateLabel(iso)}`;
 }
 
-/** Reads "Mon 7 Dec", "7 Dec" or "2026-12-07". Gives "" if it cannot read the text. */
-export function parseDay(text: string, today = todayIso()): string {
-  const clean = text.trim();
-  if (isIsoDate(clean)) return clean;
-  const found = /(\d{1,2})\s+([A-Za-z]{3})/.exec(clean);
-  const month = found ? MONTHS.findIndex((m) => m.toLowerCase() === found[2].toLowerCase()) : -1;
-  if (!found || month < 0) return "";
-  const inYear = (year: number) => `${year}-${String(month + 1).padStart(2, "0")}-${found[1].padStart(2, "0")}`;
-  const year = Number(today.slice(0, 4));
-  // A date more than 6 months back is a date in the next year.
-  return inYear(year) < addDays(today, -183) ? inYear(year + 1) : inYear(year);
-}
-
 /** "Mon" */
 export function dayName(iso: string): string {
   return DAYS[utc(iso).getUTCDay()];
 }
 
-/** A person on two or more sites on the same day. */
-export function findClashes(assignments: Assignment[]): Clash[] {
+/** The sites of each person on each day. */
+function personDays(assignments: Assignment[]): Clash[] {
   const byKey = new Map<string, Clash>();
   for (const a of assignments) {
     const key = `${a.date}|${a.personId}`;
@@ -110,7 +97,33 @@ export function findClashes(assignments: Assignment[]): Clash[] {
     clash.siteIds.push(a.siteId);
     byKey.set(key, clash);
   }
-  return [...byKey.values()].filter((c) => c.siteIds.length > 1);
+  return [...byKey.values()];
+}
+
+/** A person on two or more sites on the same day. */
+export function findClashes(assignments: Assignment[]): Clash[] {
+  return personDays(assignments).filter((c) => c.siteIds.length > 1);
+}
+
+/** A person who is on a site on a day of leave. */
+export function findLeaveClashes(assignments: Assignment[], people: Who[]): Clash[] {
+  const byId = new Map(people.map((p) => [p.id, p]));
+  return personDays(assignments).filter((c) => {
+    const person = byId.get(c.personId);
+    return !!person && isOnLeave(person, c.date);
+  });
+}
+
+/** The sentences for the warning strip: the first `max` clashes, then the number of the others. It gives "" if the roster has no clash. */
+export function clashText(assignments: Assignment[], people: Who[], sites: { id: number; name: string }[], max = 2): string {
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const siteOf = new Map(sites.map((s) => [s.id, s.name]));
+  const where = (c: Clash) => c.siteIds.map((id) => siteOf.get(id)).join(" and ");
+  const lines = [
+    ...findClashes(assignments).map((c) => `${nameOf.get(c.personId)} is on ${where(c)} on ${dayLabel(c.date)}.`),
+    ...findLeaveClashes(assignments, people).map((c) => `${nameOf.get(c.personId)} is on leave on ${dayLabel(c.date)}, but is on ${where(c)}.`),
+  ];
+  return lines.slice(0, max).join(" ") + (lines.length > max ? ` And ${lines.length - max} more.` : "");
 }
 
 /** The key used to compare a week with the week that was last sent. */

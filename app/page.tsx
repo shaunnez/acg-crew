@@ -1,10 +1,13 @@
-import { currentWeek, isIsoDate, mondayOf, todayIso, weekDays } from "@/lib/roster";
+import type { Metadata } from "next";
+import { addDays, currentWeek, isIsoDate, mondayOf, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
-import { Board } from "./board";
+import { Board, type Note } from "./board";
 import { OfficeShell } from "./office-shell";
 import { PhoneBoard } from "./phone-board";
 
-function WeekBoard({ week, day }: { week: string; day?: string }) {
+export const metadata: Metadata = { title: "Week by site · ACG roster" };
+
+function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?: string }) {
   const s = store();
   const days = weekDays(week);
   const data = {
@@ -16,21 +19,27 @@ function WeekBoard({ week, day }: { week: string; day?: string }) {
     crews: s.crews(),
     assignments: s.assignments(week),
   };
+  // "Copy last week" puts the number of new places in the address.
+  const count = typeof copied === "string" && /^\d{1,4}$/.test(copied) ? Number(copied) : undefined;
+  const note: Note | undefined = count === undefined ? undefined
+    : count > 0 ? { ok: true, text: `Copied ${count} ${count === 1 ? "place" : "places"} from last week.` }
+    : { ok: false, text: s.assignments(addDays(week, -7)).length === 0 ? "Last week has no people." : "Nothing to copy. The people of last week are already in this week." };
   return (
     <>
+      {/* The board has no key. So the search text and "Show crews" stay when the week changes. */}
+      <div className="desktop-only"><Board {...data} note={note} /></div>
       {/* The key resets the selected day when the week changes. */}
-      <div className="desktop-only"><Board key={data.initialDay} {...data} /></div>
       <div className="phone-only"><PhoneBoard key={data.initialDay} {...data} /></div>
     </>
   );
 }
 
-export default async function BoardPage({ searchParams }: { searchParams: Promise<{ week?: string; day?: string }> }) {
-  const { week: asked, day } = await searchParams;
+export default async function BoardPage({ searchParams }: { searchParams: Promise<{ week?: string; day?: string; copied?: string }> }) {
+  const { week: asked, day, copied } = await searchParams;
   const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
   return (
-    <OfficeShell active="board" week={week}>
-      <WeekBoard week={week} day={day} />
+    <OfficeShell active="board" week={week} copied={copied}>
+      <WeekBoard week={week} day={day} copied={copied} />
     </OfficeShell>
   );
 }

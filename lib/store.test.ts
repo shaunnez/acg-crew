@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb } from "./db";
-import { makeStore, type Store } from "./store";
+import { makeStore, NameError, type Store } from "./store";
 
 const MON = "2026-12-07";
 const TUE = "2026-12-08";
@@ -55,6 +55,23 @@ describe("assign", () => {
   });
 });
 
+describe("sites", () => {
+  it("refuses a site name of only spaces", () => {
+    expect(() => s.addSite({ name: "  " })).toThrow("Type a site name.");
+    expect(() => s.updateSite(siteA, { name: " " })).toThrow("Type a site name.");
+  });
+  it("lists the archived sites, and puts a site back with its people", () => {
+    s.assign(siteA, p1, MON);
+    expect(s.archivedSites()).toEqual([]);
+    s.archiveSite(siteA);
+    expect(s.archivedSites().map((x) => x.id)).toEqual([siteA]);
+    s.restoreSite(siteA);
+    expect(s.archivedSites()).toEqual([]);
+    expect(s.sites().map((x) => x.id)).toEqual([siteA, siteB]);
+    expect(on(siteA, MON)).toEqual([p1]);
+  });
+});
+
 describe("link access", () => {
   it("lets only the office token write", () => {
     const t = s.tokens();
@@ -88,18 +105,71 @@ describe("devices", () => {
   });
 });
 
+describe("people names", () => {
+  it("refuses an empty name, and a name that an active person has: capital letters and outer spaces make no difference", () => {
+    expect(() => s.addPerson(" mike ")).toThrow('There is a "Mike" already. Add a letter, for example "Mike T".');
+    expect(() => s.updatePerson(p2, { name: "MIKE", mobile: "" })).toThrow(NameError);
+    expect(() => s.addPerson("  ")).toThrow(NameError);
+    expect(s.people().map((p) => p.name)).toEqual(["Mike", "Tane", "Josh"]);
+  });
+  it("lets a person keep the name, and lets a new person have the name of a removed person", () => {
+    s.updatePerson(p1, { name: "mike", mobile: "021 555 0109" });
+    expect(s.people()[0]).toMatchObject({ name: "mike", mobile: "021 555 0109" });
+    s.archivePerson(p1);
+    expect(s.addPerson("Mike")).toBeGreaterThan(p3);
+  });
+  it("puts a removed person back on the sites of before", () => {
+    s.assign(siteA, p2, MON);
+    s.archivePerson(p2);
+    expect(s.archivedPeople()).toEqual([{ id: p2, name: "Tane" }]);
+    s.restorePerson(p2);
+    expect(s.archivedPeople()).toEqual([]);
+    expect(on(siteA, MON)).toEqual([p2]);
+  });
+  it("refuses to put a person back while an active person has the same name", () => {
+    s.archivePerson(p2);
+    const other = s.addPerson("tane");
+    expect(() => s.restorePerson(p2)).toThrow('There is a "tane" on the team now. Change that name first, for example to "tane T".');
+    expect(s.archivedPeople().map((p) => p.id)).toEqual([p2]);
+    s.updatePerson(other, { name: "Tane T", mobile: "" });
+    s.restorePerson(p2);
+    expect(s.people().map((p) => p.name)).toEqual(["Mike", "Tane", "Josh", "Tane T"]);
+  });
+});
+
 describe("week tools", () => {
   it("copies last week and keeps what is there", () => {
     s.assign(siteA, p1, "2026-11-30");
     s.assign(siteB, p2, MON);
-    s.copyLastWeek(MON);
+    expect(s.copyLastWeek(MON)).toBe(1);
     expect(on(siteA, MON)).toEqual([p1]);
     expect(on(siteB, MON)).toEqual([p2]);
   });
+  it("gives the number of new places, and does not count a place that is there or an archived person", () => {
+    expect(s.copyLastWeek(MON)).toBe(0);
+    s.assign(siteA, p1, "2026-11-30");
+    s.assign(siteA, p2, "2026-11-30");
+    s.assign(siteA, p3, "2026-12-01");
+    s.assign(siteA, p1, MON);
+    s.archivePerson(p3);
+    expect(s.copyLastWeek(MON)).toBe(1);
+    expect(on(siteA, MON)).toEqual([p1, p2]);
+  });
   it("replaces the people on one site and day", () => {
     s.assign(siteA, p1, MON);
-    s.setSiteDay(siteA, MON, [p2, p3]);
+    s.setSiteDay(siteA, MON, [p1], [p2, p3]);
     expect(on(siteA, MON)).toEqual([p2, p3]);
+  });
+  it("applies only the difference to one site and day, so a change from a different device stays", () => {
+    // The phone showed Mike and Tane. Then the office added Josh and took Mike off.
+    s.assign(siteA, p2, MON);
+    s.assign(siteA, p3, MON);
+    // On the phone, the user unticks Tane and makes no other change.
+    s.setSiteDay(siteA, MON, [p1, p2], [p1]);
+    expect(on(siteA, MON)).toEqual([p3]);
+    // A second save with no change on the phone changes nothing.
+    s.setSiteDay(siteA, MON, [p1], [p1]);
+    expect(on(siteA, MON)).toEqual([p3]);
   });
   it("remembers the week as it was last sent", () => {
     expect(s.lastSent(MON)).toBeNull();
@@ -107,6 +177,30 @@ describe("week tools", () => {
     s.send("whatsapp", "Roster", { week: MON });
     s.assign(siteA, p2, MON);
     expect(s.lastSent(MON)).toEqual([`${siteA}|${p1}|${MON}`]);
+  });
+  it("drops an archived person and an archived site from the week as it was last sent", () => {
+    s.assign(siteA, p1, MON);
+    s.assign(siteA, p2, MON);
+    s.assign(siteB, p3, MON);
+    s.send("whatsapp", "Roster", { week: MON });
+    s.archivePerson(p2);
+    s.archiveSite(siteB);
+    expect(s.lastSent(MON)).toEqual([`${siteA}|${p1}|${MON}`]);
+  });
+  it("records only that day for a send of one day", () => {
+    s.assign(siteA, p1, MON);
+    s.assign(siteA, p1, TUE);
+    s.send("whatsapp", "Roster", { week: MON });
+    s.setPersonDays(p1, siteB, [MON, TUE]);
+    s.send("whatsapp", "Roster for Tue", { week: MON, day: TUE });
+    // The group did not get the change on Monday, so Monday stays as it was sent.
+    expect(s.lastSent(MON)).toEqual([`${siteA}|${p1}|${MON}`, `${siteB}|${p1}|${TUE}`]);
+  });
+  it("records no week for a send of one day, if the week was not sent before", () => {
+    s.assign(siteA, p1, TUE);
+    s.send("whatsapp", "Roster for Tue", { week: MON, day: TUE });
+    expect(s.lastSent(MON)).toBeNull();
+    expect(s.messages().length).toBe(1);
   });
 });
 

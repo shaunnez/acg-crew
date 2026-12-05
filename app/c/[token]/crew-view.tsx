@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { changesSince, dayLabel, dayName, isOnLeave, longLabel, mapLink, SITE_COLORS, type Assignment } from "@/lib/roster";
+import Link from "next/link";
+import { useSyncExternalStore } from "react";
+import { addDays, changesSince, dayLabel, dayName, isOnLeave, longLabel, mapLink, SITE_COLORS, type Assignment } from "@/lib/roster";
 import type { CrewWeek } from "@/lib/store";
 
 // The phone remembers the picked name and "Got it". The server gets nothing from this page.
@@ -11,44 +12,86 @@ function subscribe(listener: () => void) {
   window.addEventListener("storage", listener);
   return () => { listeners.delete(listener); window.removeEventListener("storage", listener); };
 }
-function useStored(key: string): [string, (value: string) => void] {
-  const value = useSyncExternalStore(subscribe, () => localStorage.getItem(key) ?? "", () => "");
+/** The value is null until the page has read the memory of the phone. */
+function useStored(key: string): [string | null, (value: string) => void] {
+  const value = useSyncExternalStore(subscribe, () => localStorage.getItem(key) ?? "", () => null);
   return [value, (next) => { localStorage.setItem(key, next); listeners.forEach((l) => l()); }];
 }
 
 const twoLines = (date: string) => <>{dayName(date)}<br />{dayLabel(date).split(" ")[1]}</>;
+/** The start time. A night shift says so. A day shift shows nothing extra. */
+const startOf = (site: { startTime: string; shift: "day" | "night" }) => (site.shift === "night" ? `${site.startTime} · Night shift` : site.startTime);
 
-export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]; today: string }) {
-  const [tab, setTab] = useState<"all" | "mine">("all");
-  const [day, setDay] = useState(days.includes(today) ? today : days[0]);
+type Tab = "all" | "mine";
+type Props = {
+  week: CrewWeek; days: string[]; today: string;
+  /** The address of the crew link, with no week, tab or day. */
+  path: string;
+  /** The current week and the last week that the crew can look at. */
+  firstWeek: string; lastWeek: string;
+  tab: Tab;
+  /** The day from the address. It is not set if the address has no day of this week. */
+  day?: string;
+};
+
+export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, day: askedDay }: Props) {
+  const day = askedDay ?? (days.includes(today) ? today : days[0]);
   const [me, setMe] = useStored("acg_name");
   const [got, setGot] = useStored("acg_got_it");
 
   const nameOf = new Map(week.people.map((p) => [p.id, p.name]));
   const siteOf = new Map(week.sites.map((s) => [s.id, s]));
-  const namesOn = (siteId: number, date: string, not = 0) =>
-    week.assignments.filter((a) => a.siteId === siteId && a.date === date && a.personId !== not).map((a) => nameOf.get(a.personId));
+  const crewOn = (siteId: number, date: string, not = 0) => week.assignments.filter((a) => a.siteId === siteId && a.date === date && a.personId !== not);
+  const namesOn = (siteId: number, date: string, not = 0) => crewOn(siteId, date, not).map((a) => nameOf.get(a.personId));
+
+  /** The address for a week, a tab and a day. It leaves out the current week and the first tab, so the plain link always shows the current week. */
+  const link = (toWeek: string, toTab: Tab, toDay?: string) => {
+    const query = [toWeek !== firstWeek && `week=${toWeek}`, toTab === "mine" && "tab=mine", toDay && `day=${toDay}`].filter(Boolean).join("&");
+    return query ? `${path}?${query}` : path;
+  };
+
+  /** The arrows stay at the same place in each week. An arrow that has no week to go to is not shown, but it keeps its space. */
+  function weekSwitch(btn: string) {
+    const shown = week.weekStart;
+    const arrow = (to: string, label: string, sign: string) =>
+      to >= firstWeek && to <= lastWeek
+        ? <Link className={`${btn} icon`} aria-label={label} href={link(to, tab)}>{sign}</Link>
+        : <span className="btn icon" style={{ visibility: "hidden" }} />;
+    return (
+      <nav className="week-step" aria-label="Week">
+        <span className="which">Week of {longLabel(shown)}</span>
+        {arrow(addDays(shown, -7), "Previous week", "‹")}
+        {arrow(addDays(shown, 7), "Next week", "›")}
+        {shown !== firstWeek && <Link className={`${btn} this-week`} href={link(firstWeek, tab)}>Go to this week</Link>}
+      </nav>
+    );
+  }
 
   function allSites() {
     const busy = new Set(week.assignments.filter((a) => a.date === day).map((a) => a.personId));
     const onLeave = week.people.filter((p) => isOnLeave(p, day));
     const free = week.people.filter((p) => !busy.has(p.id) && !isOnLeave(p, day));
-    const sites = week.sites.filter((s) => namesOn(s.id, day).length > 0);
+    const sites = week.sites.filter((s) => crewOn(s.id, day).length > 0);
     return (
       <>
         <header className="phone-head">
           <div className="over">Opened from the WhatsApp group link</div>
           <h1>{longLabel(day)}</h1>
+          {weekSwitch("btn ghost")}
         </header>
         <div className="day-tabs">
-          {days.map((d) => <button key={d} className={d === day ? "active" : undefined} aria-pressed={d === day} onClick={() => setDay(d)}>{twoLines(d)}</button>)}
+          {days.map((d) => (
+            <Link key={d} replace scroll={false} href={link(week.weekStart, "all", d)} className={d === day ? "active" : undefined} aria-current={d === day ? "true" : undefined}>
+              <span>{twoLines(d)}</span>
+            </Link>
+          ))}
         </div>
         <div className="phone-body">
           {sites.map((s) => (
             <div key={s.id} className="site-card" style={{ background: SITE_COLORS[s.color].tint }}>
-              <div className="top"><div className="name">{s.name}</div><div>{s.startTime}</div></div>
+              <div className="top"><div className="name">{s.name}</div><div className="start">{startOf(s)}</div></div>
               <div className="where">{[s.work, s.address].filter(Boolean).join(" · ")}</div>
-              <div className="names">{namesOn(s.id, day).map((name) => <span key={name}>{name}</span>)}</div>
+              <div className="names">{crewOn(s.id, day).map((a) => <span key={a.personId}>{nameOf.get(a.personId)}</span>)}</div>
               {s.address && <a href={mapLink(s.address)} target="_blank" rel="noreferrer">Open in maps</a>}
             </div>
           ))}
@@ -63,15 +106,28 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
   }
 
   function myWeek() {
+    // The server does not know the picked name. The page shows nothing here until it has read the memory of the phone.
+    if (me === null) return null;
     const person = week.people.find((p) => String(p.id) === me);
     if (!person) {
+      // Two people can have the same name. Then each button also shows the first shift of the week, so a person can find the correct button.
+      const firstShift = (personId: number) => {
+        const first = week.assignments.find((a) => a.personId === personId);
+        const site = first && siteOf.get(first.siteId);
+        return first && site ? `${dayName(first.date)} at ${site.name}` : "No shift this week";
+      };
       return (
         <>
           <div className="hello"><h1>Pick your name</h1></div>
           <div className="mine">
-            <div className="muted">Your phone remembers the name.</div>
+            <div className="muted">{week.people.length > 0 ? "Your phone remembers the name." : "There are no names yet. Ask the office to add the team."}</div>
             <div className="name-list">
-              {week.people.map((p) => <button key={p.id} className="btn" onClick={() => setMe(String(p.id))}>{p.name}</button>)}
+              {week.people.map((p) => (
+                <button key={p.id} className="btn" onClick={() => setMe(String(p.id))}>
+                  {p.name}
+                  {week.people.some((other) => other.id !== p.id && other.name === p.name) && <span className="muted small">{firstShift(p.id)}</span>}
+                </button>
+              ))}
             </div>
           </div>
         </>
@@ -94,13 +150,17 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
           <h1>Hi {person.name}</h1>
           <button onClick={() => setMe("")}>Not {person.name}? Pick your name</button>
         </div>
+        {weekSwitch("btn")}
         <div className="mine">
           {next && site ? (
             <div className="next">
-              <span className="badge tag" style={{ letterSpacing: "0.04em" }}>NEXT SHIFT · {longLabel(next.date).toUpperCase()}</span>
+              <div className="tags">
+                <span className="badge tag" style={{ letterSpacing: "0.04em" }}>NEXT SHIFT · {longLabel(next.date).toUpperCase()}</span>
+                {changed.has(next.date) && <span className="badge warn">Changed</span>}
+              </div>
               <div className="site">{site.name}</div>
               <div className="facts">
-                <div><div className="k">Start</div><div className="v">{site.startTime}</div></div>
+                <div><div className="k">Start</div><div className="v">{startOf(site)}</div></div>
                 <div><div className="k">Job</div><div className="v">{site.work || "-"}</div></div>
                 <div><div className="k">With</div><div className="v">{namesOn(site.id, next.date, person.id).join(", ") || "On your own"}</div></div>
                 <div><div className="k">Bring</div><div className="v">{site.bring || "-"}</div></div>
@@ -110,6 +170,7 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
                 <button className="btn amber" disabled={got === gotKey} onClick={() => setGot(gotKey)}>{got === gotKey ? "Got it. Thanks." : "Got it"}</button>
                 {site.address && <a className="btn ghost" href={mapLink(site.address)} target="_blank" rel="noreferrer">Directions</a>}
               </div>
+              <div className="note small">Only your phone remembers this. The office does not see it.</div>
             </div>
           ) : (
             <div className="week-row off">No more shifts for you this week.</div>
@@ -117,7 +178,15 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
           <div className="label" style={{ marginTop: 6 }}>Rest of the week</div>
           {rest.map(({ d, a }) => {
             const s = a && siteOf.get(a.siteId);
-            if (!a || !s) return <div key={d} className="week-row off"><div className="day">{twoLines(d)}</div><div>Day off</div></div>;
+            if (!a || !s) {
+              return (
+                <div key={d} className="week-row off">
+                  <div className="day">{twoLines(d)}</div>
+                  <div className="grow">Day off</div>
+                  {changed.has(d) && <span className="badge warn">Changed</span>}
+                </div>
+              );
+            }
             const withNames = namesOn(s.id, d, person.id);
             return (
               <div key={`${d}|${s.id}`} className="week-row">
@@ -125,7 +194,7 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
                 <span className="dot" style={{ background: SITE_COLORS[s.color].dot }} />
                 <div className="grow">
                   <div className="name">{s.name}</div>
-                  <div className="muted">{[s.startTime, withNames.length > 0 && `with ${withNames.join(", ")}`].filter(Boolean).join(" · ")}</div>
+                  <div className="muted">{[startOf(s), withNames.length > 0 && `with ${withNames.join(", ")}`].filter(Boolean).join(" · ")}</div>
                 </div>
                 {changed.has(d) && <span className="badge warn">Changed</span>}
               </div>
@@ -140,8 +209,8 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
     <main className="phone">
       {tab === "all" ? allSites() : myWeek()}
       <nav className="bottom-nav">
-        <button className={tab === "all" ? "active" : undefined} aria-pressed={tab === "all"} onClick={() => setTab("all")}>All sites</button>
-        <button className={tab === "mine" ? "active" : undefined} aria-pressed={tab === "mine"} onClick={() => setTab("mine")}>My week</button>
+        <Link href={link(week.weekStart, "all", askedDay)} className={tab === "all" ? "active" : undefined} aria-current={tab === "all" ? "page" : undefined}>All sites</Link>
+        <Link href={link(week.weekStart, "mine", askedDay)} className={tab === "mine" ? "active" : undefined} aria-current={tab === "mine" ? "page" : undefined}>My week</Link>
       </nav>
     </main>
   );

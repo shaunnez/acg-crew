@@ -36,6 +36,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .btn.amber { border: 0; background: var(--amber); color: var(--ink); font-weight: 700; }
 .btn.dark { border: 0; background: var(--ink); color: #fff; font-weight: 700; }
 .btn.ghost { border: 1px solid #bfdcea; background: transparent; color: #fff; }
+.btn.ghost:hover { color: #fff; }
 .btn.danger { border: 1px solid var(--danger); color: var(--danger); font-weight: 700; }
 .btn.big { height: 52px; font-size: 16px; font-weight: 700; }
 .btn.icon { min-width: 44px; padding: 0; font-size: 18px; }
@@ -60,6 +61,8 @@ button:disabled { cursor: default; opacity: 0.6; }
 .strip.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
 .strip.warn strong { color: var(--warn-ink); }
 .strip.ok { background: #ddf1d2; border: 1px solid #2f7d32; font-weight: 600; color: #1f5a22; }
+/* A note that is not good news and not a warning. */
+.strip.note { background: var(--ground); font-weight: 600; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .toolbar input { flex: 1 1 220px; max-width: 320px; min-width: 0; height: 44px; border-radius: 8px; border: 1px solid var(--edge); padding: 0 12px; font-size: 16px; background: #fff; }
 .grid-scroll { overflow-x: auto; }
@@ -81,6 +84,8 @@ button:disabled { cursor: default; opacity: 0.6; }
 .dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
 .cell { border-radius: 8px; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
 .cell.empty { border: 1px dashed #a8a49c; }
+/* The cell that gets the crew or the person, while the user drags it. */
+.cell.over { outline: 3px solid var(--blue); outline-offset: -3px; }
 .chip { background: #fff; border: 1px solid #c9c6bf; border-radius: 6px; padding: 3px 9px; font-weight: 600; font-size: 13px; }
 .chip.hit { background: var(--blue); border-color: var(--blue); color: #fff; }
 .chip.dim { background: none; border-color: transparent; color: var(--muted); font-weight: 500; }
@@ -90,6 +95,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .chip.leave { background: var(--ground); border: 1px dashed var(--muted); color: var(--muted); }
 .chip.chosen { outline: 2px solid var(--ink); }
 button.chip { cursor: pointer; }
+.tray button.chip { cursor: grab; }
 .put.off { background: #fff; border: 1px solid var(--danger); color: var(--danger); }
 .put { height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--blue); color: #fff; font-weight: 700; font-size: 13px; }
 .tray { background: #fff; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }
@@ -139,6 +145,15 @@ textarea.input { height: 120px; padding: 12px; }
 .devices { background: #fff; border-radius: 8px; padding: 0 12px; }
 .devices .list-row:first-child { border-top: 0; }
 .outline { border: 1px solid #c9c6bf; border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+.panel.big { border-radius: 12px; padding: 16px; }
+/* "Who can use it": on a narrow phone, a button goes below its text box or its text. */
+.access :is(.link-row, .outline) { flex-wrap: wrap; }
+.access .link-row .input { flex: 1 1 140px; }
+/* The question of a button goes on its own line, below the text of the row. */
+.access .list-row:has(.confirm) { flex-wrap: wrap; }
+.access form:has(.confirm) { flex-basis: 100%; }
+/* People: the question of "Remove person" is as wide as the form. */
+.person-edit .confirm { grid-column: 1 / -1; }
 .steps { display: flex; flex-direction: column; gap: 10px; }
 .step { display: flex; gap: 12px; align-items: flex-start; }
 .step .n { flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: var(--blue); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -155,9 +170,14 @@ textarea.input { height: 120px; padding: 12px; }
 .phone-head { background: var(--blue); color: #fff; padding: 18px 16px 14px; }
 .phone-head .over { font-size: 12px; color: #e3f0f6; font-weight: 600; }
 .phone-head h1 { margin-top: 4px; font-size: 24px; }
+/* The week switch of the crew link. "Go to this week" is always on its own row, so the arrows do not move. */
+.week-step { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 600; }
+.week-step .which { margin-right: auto; }
+.week-step .this-week { flex-basis: 100%; }
+.phone-head .week-step { margin-top: 8px; }
 .day-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 12px 16px; background: #fff; }
-.day-tabs button { height: 48px; border-radius: 8px; border: 1px solid #c9c6bf; background: #fff; font-weight: 600; font-size: 13px; }
-.day-tabs button.active { border: 0; background: var(--blue); color: #fff; font-weight: 700; }
+.day-tabs button, .day-tabs a { height: 48px; border-radius: 8px; border: 1px solid #c9c6bf; background: #fff; color: var(--ink); font-weight: 600; font-size: 13px; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.day-tabs button.active, .day-tabs a.active { border: 0; background: var(--blue); color: #fff; font-weight: 700; }
 .phone-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .site-card { border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .site-card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
@@ -165,18 +185,22 @@ textarea.input { height: 120px; padding: 12px; }
 .site-card .where { color: #3f4347; }
 .site-card .names { display: flex; flex-wrap: wrap; gap: 6px; font-weight: 600; }
 .site-card .names span { background: #fff; border-radius: 6px; padding: 4px 10px; }
-.site-card a { font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start; }
+.site-card .top .start { text-align: right; }
+.site-card a { color: var(--ink); text-decoration: underline; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start; }
 .bottom-nav { margin-top: auto; position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.bottom-nav button { height: 56px; border: 0; background: none; font-weight: 600; color: var(--muted); }
-.bottom-nav button.active { font-weight: 700; color: var(--blue); }
+/* The mock chat has a .btn link in this bar. That link keeps the look of a button. */
+.bottom-nav button, .bottom-nav a:not(.btn) { height: 56px; border: 0; background: none; font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.bottom-nav button.active, .bottom-nav a.active { font-weight: 700; color: var(--blue); }
 .hello { padding: 20px 16px 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hello h1 { font-size: 26px; }
 .hello button { min-height: 44px; border: 0; background: none; color: var(--blue); font-weight: 600; text-decoration: underline; padding: 12px 0; }
+.hello + .week-step { padding: 0 16px 8px; }
 .mine { padding: 4px 16px; display: flex; flex-direction: column; gap: 8px; }
 .next { background: var(--blue); color: #fff; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .next .site { font-family: var(--font-grotesk), sans-serif; font-size: 24px; font-weight: 700; }
 .next .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.next .facts .k, .next .where { color: #e3f0f6; }
+.next .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.next .facts .k, .next .where, .next .note { color: #e3f0f6; }
 .next .facts .k { font-size: 12px; }
 .next .facts .v { font-weight: 700; font-size: 16px; }
 .next .btn { height: 48px; font-size: 15px; font-weight: 700; }
@@ -187,30 +211,42 @@ textarea.input { height: 120px; padding: 12px; }
 .week-row .grow { flex-grow: 1; min-width: 0; }
 .week-row .name { font-weight: 700; }
 .name-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* A button for a name that 2 people have has a second line. */
+.name-list .btn { height: auto; min-height: 44px; padding: 6px 16px; flex-direction: column; white-space: normal; text-align: center; }
 
 .day-switch { padding: 16px; display: flex; justify-content: space-between; align-items: center; }
 .day-switch h1 { font-size: 22px; }
+/* The row below the day switch: the link to send the week, or the sign for changes that are not saved. The 2 have the same height, so the lists do not move. */
+.day-send { margin: 0 16px 12px; min-height: 44px; }
 .site-list { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
 .site-pick { width: 100%; text-align: left; background: #fff; border: 2px solid transparent; border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .site-pick.active { border-color: var(--blue-line); }
 .site-pick .name, .site-pick .count { font-weight: 700; }
+/* The "Not saved" sign stays at the right, next to the count. */
+.site-pick .badge { margin-left: auto; }
 .sheet { margin-top: auto; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(26, 28, 30, 0.18); padding: 16px; display: flex; flex-direction: column; gap: 4px; }
 .sheet h2 { font-size: 19px; }
 .sheet .check { min-height: 48px; gap: 12px; border-top: 1px solid var(--line-soft); }
 .sheet .check input { width: 22px; height: 22px; }
-.sheet .check .who { flex-grow: 1; font-weight: 600; }
+/* A long name goes to a second line. Then the label "On leave to Mon 14 Dec" fits on a screen that is 320px wide. */
+.sheet .check .who { flex-grow: 1; font-weight: 600; overflow-wrap: anywhere; }
 .sheet .check.off { color: var(--muted); }
+.sheet > .strip, .sheet > .form-error { margin-top: 4px; }
+/* The tabs above the phone board are 49px high: 48px and a 1px line. The board fills the rest of the screen. */
+.phone.fixed { min-height: calc(100dvh - 49px); }
 /* On a tall phone, the phone board fills the screen. Only the lists scroll, so the note and the save button stay in view.
    On a short phone, the page scrolls and the save button stays at the bottom of the screen. */
 @media (min-height: 800px) {
-  .phone.fixed { height: 100dvh; min-height: 0; }
+  .phone.fixed { height: calc(100dvh - 49px); min-height: 0; }
   .phone.fixed .site-list { flex-shrink: 0; max-height: 34dvh; overflow-y: auto; margin-bottom: 16px; }
   .phone.fixed .sheet { min-height: 0; }
 }
 .phone.fixed .site-list { margin-bottom: 16px; }
 .sheet > .btn.big { position: sticky; bottom: 12px; flex-shrink: 0; }
-/* 6 people show, as in the design. The other people scroll. */
-.sheet-list { flex: 0 1 auto; max-height: 294px; min-height: 96px; overflow-y: auto;
+/* The note box keeps its height when the sheet has little room. Only the list of people gets smaller. */
+.sheet > .input { flex-shrink: 0; }
+/* 6 people show, as in the design. The other people scroll. With many sites or with messages above the save button, the list gets smaller, down to 1 person. */
+.sheet-list { flex: 0 1 auto; max-height: 294px; min-height: 48px; overflow-y: auto;
   /* A shadow at the top or the bottom shows that the list has more people in that direction. */
   background:
     linear-gradient(#fff 40%, transparent) top / 100% 28px no-repeat local,
@@ -220,6 +256,8 @@ textarea.input { height: 120px; padding: 12px; }
 .sheet-list .check:first-child { border-top: 1px solid var(--line-soft); }
 .mini { display: grid; gap: 4px; font-size: 11px; font-weight: 600; }
 .mini .block { height: 22px; border-radius: 4px; }
+/* On a narrow phone, the day names are one letter, or they overlap. */
+@media (max-width: 399px) { .mini .more { display: none; } }
 
 .chat { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; flex-grow: 1; }
 .bubble { align-self: flex-start; max-width: 340px; background: #fff; border-radius: 4px 14px 14px 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }

@@ -10,6 +10,8 @@ export type Site = {
 };
 export type SiteInput = { name: string } & Partial<Omit<Site, "id" | "name" | "color">>;
 export type Person = Who & { mobile: string };
+/** A person name that the user must change: it is empty, or an active person has it. An action gives the message to the form. */
+export class NameError extends Error {}
 export type Crew = { id: number; memberIds: number[] };
 export type Device = { id: number; token: string; label: string; createdAt: string };
 /** `hasPicture` and `fromCrew` are 0 or 1. */
@@ -79,6 +81,17 @@ export function makeStore(db: DatabaseSync) {
     if (!clean) throw new Error(`Type a ${what} name.`);
     return clean;
   };
+  /** The active person who has this name, if any. Capital letters and spaces at the ends make no difference. */
+  const sameName = (name: string, exceptId = 0) =>
+    store.people().find((p) => p.id !== exceptId && p.name.trim().toLowerCase() === name.trim().toLowerCase());
+  /** A name for a person: not empty, and no other active person has it. 2 people with one name break "Pick your name" on the crew link. */
+  const personName = (name: string, exceptId = 0) => {
+    const clean = name.trim();
+    if (!clean) throw new NameError("Type a name for the person.");
+    const same = sameName(clean, exceptId);
+    if (same) throw new NameError(`There is a "${same.name}" already. Add a letter, for example "${same.name} T".`);
+    return clean;
+  };
 
   const store = {
     // ----- access -----
@@ -130,17 +143,29 @@ export function makeStore(db: DatabaseSync) {
       );
     },
     archiveSite: (id: number) => void run("UPDATE sites SET archived = 1 WHERE id = ?", id),
+    archivedSites: () => all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 1 ORDER BY name`),
+    /** Puts an archived site back. Its people are on it again on the days that they had. */
+    restoreSite: (id: number) => void run("UPDATE sites SET archived = 0 WHERE id = ?", id),
 
     // ----- people and crews -----
     people: () => all<Person>("SELECT id, name, mobile, leave_from AS leaveFrom, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
     /** The people with no mobile numbers. The boards and the crew link use this. */
     who: (): Who[] => store.people().map(({ id, name, leaveFrom, leaveUntil }) => ({ id, name, leaveFrom, leaveUntil })),
     addPerson: (name: string, mobile = ""): number =>
-      Number(run("INSERT INTO people (name, mobile) VALUES (?, ?)", requireName(name, "person"), mobile.trim()).lastInsertRowid),
+      Number(run("INSERT INTO people (name, mobile) VALUES (?, ?)", personName(name), mobile.trim()).lastInsertRowid),
     updatePerson(id: number, input: { name: string; mobile: string }) {
-      run("UPDATE people SET name = ?, mobile = ? WHERE id = ?", requireName(input.name, "person"), input.mobile.trim(), id);
+      run("UPDATE people SET name = ?, mobile = ? WHERE id = ?", personName(input.name, id), input.mobile.trim(), id);
     },
     archivePerson: (id: number) => void run("UPDATE people SET archived = 1 WHERE id = ?", id),
+    /** The people who were removed. The People page can put them back. */
+    archivedPeople: () => all<{ id: number; name: string }>("SELECT id, name FROM people WHERE archived = 1 ORDER BY id"),
+    /** Puts a removed person back on the team. The person comes back on the sites and in the crews of before. */
+    restorePerson(id: number) {
+      const name = store.archivedPeople().find((p) => p.id === id)?.name;
+      const same = name && sameName(name);
+      if (same) throw new NameError(`There is a "${same.name}" on the team now. Change that name first, for example to "${same.name} T".`);
+      run("UPDATE people SET archived = 0 WHERE id = ?", id);
+    },
     /** Leave from one date to one date. An empty `until` ends the leave. An empty `from` means that the leave started before now. */
     setLeave: (id: number, from: string, until: string) => void run("UPDATE people SET leave_from = ?, leave_until = ? WHERE id = ?", until ? from : "", until, id),
     /** Crews with their active members. The first member is the leading hand. */
@@ -177,6 +202,8 @@ export function makeStore(db: DatabaseSync) {
       void run("DELETE FROM assignments WHERE site_id = ? AND person_id = ? AND date = ?", siteId, personId, date),
     /** Puts one person on a site for these days. The person leaves all other sites on these days. Site 0 takes the person off. */
     setPersonDays(personId: number, siteId: number, dates: string[]) {
+      // A different device can archive the site while this board is open.
+      if (siteId > 0 && !store.sites().some((x) => x.id === siteId)) throw new Error("That site does not exist now. Reload the page.");
       transaction(() => {
         for (const date of dates) {
           run("DELETE FROM assignments WHERE person_id = ? AND date = ?", personId, date);
@@ -199,23 +226,26 @@ export function makeStore(db: DatabaseSync) {
     placeCrew(crewId: number, siteId: number, date: string) {
       const crew = store.crews().find((c) => c.id === crewId);
       if (!crew) throw new Error("That crew does not exist. Reload the page.");
-      // A different device can archive the site while this board is open.
-      if (!store.sites().some((x) => x.id === siteId)) throw new Error("That site does not exist now. Reload the page.");
       transaction(() => crew.memberIds.forEach((personId) => store.setPersonDays(personId, siteId, [date])));
     },
-    /** Makes the people on one site and day equal to the given list. */
-    setSiteDay(siteId: number, date: string, personIds: number[]) {
+    /**
+     * Changes the people on one site and day from the list `before` to the list `after`.
+     * It applies only the difference. A different device can change the same site and day, so the other people stay as they are.
+     */
+    setSiteDay(siteId: number, date: string, before: number[], after: number[]) {
       transaction(() => {
-        run("DELETE FROM assignments WHERE site_id = ? AND date = ?", siteId, date);
-        for (const personId of personIds) store.assign(siteId, personId, date);
+        for (const personId of before) if (!after.includes(personId)) store.unassign(siteId, personId, date);
+        for (const personId of after) if (!before.includes(personId)) store.assign(siteId, personId, date);
       });
     },
-    /** Copies the week before `weekStart` into `weekStart`. It keeps what is there. */
-    copyLastWeek(weekStart: string) {
-      run(
-        "INSERT OR IGNORE INTO assignments SELECT site_id, person_id, date(date, '+7 days') FROM assignments WHERE date BETWEEN ? AND ?",
+    /** Copies the week before `weekStart` into `weekStart`. It keeps what is there. It gives the number of new places. Archived sites and people are not copied. */
+    copyLastWeek(weekStart: string): number {
+      return Number(run(
+        `INSERT OR IGNORE INTO assignments SELECT a.site_id, a.person_id, date(a.date, '+7 days') FROM assignments a
+         JOIN sites s ON s.id = a.site_id AND s.archived = 0 JOIN people p ON p.id = a.person_id AND p.archived = 0
+         WHERE a.date BETWEEN ? AND ?`,
         addDays(weekStart, -7), addDays(weekStart, -2),
-      );
+      ).changes);
     },
     crewWeek(weekStart: string): CrewWeek {
       return {
@@ -228,9 +258,19 @@ export function makeStore(db: DatabaseSync) {
     },
 
     // ----- mock messages -----
-    /** Records a message in the fake group chat. With `week`, it also records the week as it was sent. */
-    send(channel: Message["channel"], body: string, extra: { picture?: Uint8Array; week?: string } = {}) {
-      const snapshot = extra.week ? JSON.stringify(store.assignments(extra.week).map(assignmentKey)) : "";
+    /**
+     * Records a message in the fake group chat. With `week`, it also records the week as it was sent.
+     * With `day`, the group got only that day. Then the record is the week as it was last sent, with that day replaced.
+     * If the week was not sent before, a send of one day records no week.
+     */
+    send(channel: Message["channel"], body: string, extra: { picture?: Uint8Array; week?: string; day?: string } = {}) {
+      let keys = extra.week ? store.assignments(extra.week).map(assignmentKey) : null;
+      if (keys && extra.week && extra.day) {
+        const ofDay = (key: string) => key.endsWith(`|${extra.day}`);
+        const before = store.lastSent(extra.week);
+        keys = before && [...before.filter((key) => !ofDay(key)), ...keys.filter(ofDay)];
+      }
+      const snapshot = keys ? JSON.stringify(keys) : "";
       run(
         "INSERT INTO messages (channel, sent_at, body, picture, week, snapshot) VALUES (?, ?, ?, ?, ?, ?)",
         channel, new Date().toISOString(), body, extra.picture ?? null, extra.week ?? "", snapshot,
@@ -242,7 +282,14 @@ export function makeStore(db: DatabaseSync) {
     picture: (messageId: number) => all<{ picture: Uint8Array | null }>("SELECT picture FROM messages WHERE id = ?", messageId)[0]?.picture ?? null,
     lastSent(weekStart: string): string[] | null {
       const row = all<{ snapshot: string }>("SELECT snapshot FROM messages WHERE week = ? AND snapshot != '' ORDER BY id DESC LIMIT 1", weekStart)[0];
-      return row ? (JSON.parse(row.snapshot) as string[]) : null;
+      if (!row) return null;
+      // An archived site or person is not in the week now. So it must not be in the week as it was sent, or it shows as a change with no name.
+      const sites = new Set(store.sites().map((x) => x.id));
+      const people = new Set(store.people().map((x) => x.id));
+      return (JSON.parse(row.snapshot) as string[]).filter((key) => {
+        const [siteId, personId] = key.split("|").map(Number);
+        return sites.has(siteId) && people.has(personId);
+      });
     },
 
     // ----- automatic messages (mock) -----

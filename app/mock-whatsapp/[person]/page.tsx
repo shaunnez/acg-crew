@@ -4,7 +4,10 @@ import { isOffice } from "@/lib/auth";
 import { store } from "@/lib/store";
 import { replyAs } from "../../actions";
 import { NoAccess } from "../../office-shell";
+import { SubmitButton } from "../../submit-button";
 import { Chat } from "../chat";
+
+export const metadata = { title: "Mock WhatsApp chat · ACG roster" };
 
 /** The design "Stage 2 · Automatic message": the fake WhatsApp chat on the phone of one person. */
 export default async function PersonChat({ params }: { params: Promise<{ person: string }> }) {
@@ -25,7 +28,7 @@ export default async function PersonChat({ params }: { params: Promise<{ person:
         <input type="hidden" name="person" value={person.id} />
         <label htmlFor="msg" className="sr-only">Message</label>
         <input id="msg" name="text" placeholder="Message" autoComplete="off" required />
-        <button>Send</button>
+        <SubmitButton className="">Send</SubmitButton>
       </form>
     </main>
   );

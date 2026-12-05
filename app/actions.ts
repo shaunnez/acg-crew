@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { origin, requireOffice, signInDevice } from "@/lib/auth";
-import { isIsoDate, longLabel, mondayOf, parseDay, todayIso, workDays, WORK_TYPES } from "@/lib/roster";
-import { store, type SiteInput } from "@/lib/store";
+import { isIsoDate, longLabel, mondayOf, todayIso, workDays, WORK_TYPES } from "@/lib/roster";
+import { NameError, store, type SiteInput } from "@/lib/store";
 import { weekPicture } from "./week-picture";
 
 // Server actions are public endpoints. Each one checks the office cookie and its inputs.
@@ -71,7 +71,8 @@ export async function setLeave(form: FormData) {
   await requireOffice();
   const from = text(form, "leaveFrom");
   const until = text(form, "leaveUntil");
-  if (isIsoDate(from) && isIsoDate(until) && until < from) throw new Error("The last day of the leave is before the first day. Change one of the dates.");
+  // The planner shows this error in the form.
+  if (isIsoDate(from) && isIsoDate(until) && until < from) redirect(`/planner?week=${day(form.get("week"))}&add=leave&error=dates`);
   store().setLeave(id(form.get("person")), isIsoDate(from) ? from : "", isIsoDate(until) ? until : "");
   refresh();
   redirect(`/planner?week=${day(form.get("week"))}`);
@@ -81,37 +82,49 @@ export async function addCrew(memberIds: number[]) {
   store().addCrew(memberIds.map(id));
   refresh();
 }
+/** The board shows the number of new places one time: `copied` in the address. */
 export async function copyLastWeek(form: FormData) {
   await requireOffice();
-  store().copyLastWeek(day(form.get("week")));
+  const week = day(form.get("week"));
+  const copied = store().copyLastWeek(week);
   rosterChanged();
+  redirect(`/?week=${week}&copied=${copied}`, "replace");
 }
-/** The phone screen: sets the crew for one site and day, saves the note, and posts a mock notice. */
-export async function saveSiteDay(siteId: number, date: string, personIds: number[], note: string) {
+/**
+ * The phone screen: changes the crew for one site and day, and posts a mock notice.
+ * `before` is the crew that the phone showed. `after` is the crew with the ticks of the user. Only the difference is applied,
+ * because the office can change the same site and day on a computer. `note` is null if the user did not change the note.
+ */
+export async function saveSiteDay(siteId: number, date: string, before: number[], after: number[], note: string | null) {
   await requireOffice();
   const s = store();
   const site = s.sites().find((x) => x.id === id(siteId));
-  if (!site) throw new Error("That site does not exist. Reload the page.");
-  const ids = personIds.map(id);
-  s.setSiteDay(site.id, day(date), ids);
-  s.updateSite(site.id, { name: site.name, note: note.trim() });
-  const names = s.people().filter((p) => ids.includes(p.id)).map((p) => p.name).join(", ") || "nobody";
-  s.send("whatsapp", `${site.name}, ${longLabel(date)}, ${site.startTime} start: ${names}.${note.trim() ? ` Note: ${note.trim()}` : ""}`);
+  // A different device can archive the site while the phone shows it.
+  if (!site) return { error: "That site does not exist now. Reload the page." };
+  s.setSiteDay(site.id, day(date), before.map(id), after.map(id));
+  const newNote = note === null ? site.note : String(note).trim();
+  if (newNote !== site.note) s.updateSite(site.id, { name: site.name, note: newNote });
+  const onSite = s.assignments(mondayOf(date)).filter((a) => a.siteId === site.id && a.date === date).map((a) => a.personId);
+  const names = s.people().filter((p) => onSite.includes(p.id)).map((p) => p.name).join(", ") || "nobody";
+  s.send("whatsapp", `${site.name}, ${longLabel(date)}, ${site.startTime} start: ${names}.${newNote ? ` Note: ${newNote}` : ""}`);
   rosterChanged();
 }
 
 // ----- sites -----
-export async function saveSite(form: FormData) {
+/** The week board, on the week that the user came from. */
+const boardOf = (form: FormData) => (isIsoDate(text(form, "week")) ? `/?week=${text(form, "week")}` : "/");
+/** An error that the site form shows, with the values that the user typed. */
+export type SiteFormState = { error: string; values: SiteInput } | undefined;
+export async function saveSite(_before: SiteFormState, form: FormData): Promise<SiteFormState> {
   await requireOffice();
-  const firstDay = parseDay(text(form, "firstDay"));
-  if (text(form, "firstDay") && !firstDay) throw new Error("Type the first day like this: Mon 7 Dec.");
+  const firstDay = text(form, "firstDay");
   const days = Number(text(form, "days"));
   const work = text(form, "work");
   const input: SiteInput = {
     name: text(form, "name"),
     address: text(form, "address"),
     work: WORK_TYPES.includes(work) ? work : "",
-    firstDay,
+    firstDay: isIsoDate(firstDay) ? firstDay : "",
     days: Number.isInteger(days) && days > 0 ? days : 1,
     startTime: text(form, "startTime"),
     shift: text(form, "shift") === "night" ? "night" : "day",
@@ -120,57 +133,99 @@ export async function saveSite(form: FormData) {
   // The form to change a site has these 2 fields. The form to add a site does not.
   if (form.has("bring")) input.bring = text(form, "bring");
   if (form.has("contact")) input.contact = text(form, "contact");
+  if (!input.name) return { error: "Type a site name.", values: input };
+  // A date field gives a date or no text. An old browser can give other text.
+  if (firstDay && !input.firstDay) return { error: "Choose the first day from the calendar.", values: input };
   const editId = text(form, "id");
   if (editId) store().updateSite(id(editId), input);
   else store().addSite(input);
   refresh();
-  redirect("/");
+  redirect(boardOf(form));
 }
 export async function archiveSite(form: FormData) {
   await requireOffice();
   store().archiveSite(id(form.get("id")));
   rosterChanged();
-  redirect("/");
+  redirect(boardOf(form));
+}
+/** Puts an archived site back on the weeks. The page stays open. */
+export async function restoreSite(form: FormData) {
+  await requireOffice();
+  store().restoreSite(id(form.get("id")));
+  rosterChanged();
 }
 
 // ----- people -----
-export async function addPerson(form: FormData) {
-  await requireOffice();
-  store().addPerson(text(form, "name"), text(form, "mobile"));
-  refresh();
+/** What a people form shows after its action: a line that the action did its work, or an error that the user can fix. */
+export type PersonResult = { ok?: string; error?: string };
+/** Does a change to a person. If the user must change the name, it gives the reason as `error`. */
+function withName(change: () => void): PersonResult {
+  try {
+    change();
+    return {};
+  } catch (error) {
+    if (error instanceof NameError) return { error: error.message };
+    throw error;
+  }
 }
-/** One name on each line. */
-export async function addPeopleList(form: FormData) {
+export async function addPerson(form: FormData): Promise<PersonResult> {
   await requireOffice();
-  for (const name of text(form, "names").split("\n").map((n) => n.trim()).filter(Boolean)) store().addPerson(name);
+  const name = text(form, "name");
+  const result = withName(() => store().addPerson(name, text(form, "mobile")));
+  if (result.error) return result;
   refresh();
+  return { ok: `Added ${name}.` };
 }
-export async function savePerson(form: FormData) {
+/** One name on each line. It adds the names that are new. It reports the names that the team has already. */
+export async function addPeopleList(form: FormData): Promise<PersonResult> {
+  await requireOffice();
+  const added: string[] = [];
+  const skipped: string[] = [];
+  for (const name of text(form, "names").split("\n").map((n) => n.trim()).filter(Boolean)) {
+    (withName(() => store().addPerson(name)).error ? skipped : added).push(name);
+  }
+  if (added.length + skipped.length === 0) return { error: "Type one name on each line." };
+  refresh();
+  return {
+    ok: added.length === 0 ? undefined : added.length === 1 ? `Added ${added[0]}.` : `Added ${added.length} people.`,
+    error: skipped.length === 0 ? undefined : `Not added, because the team has these names already: ${skipped.join(", ")}. Add a letter, for example "${skipped[0]} T".`,
+  };
+}
+export async function savePerson(form: FormData): Promise<PersonResult> {
   await requireOffice();
   const from = text(form, "leaveFrom");
   const until = text(form, "leaveUntil");
   const s = store();
-  s.updatePerson(id(form.get("id")), { name: text(form, "name"), mobile: text(form, "mobile") });
+  const result = withName(() => s.updatePerson(id(form.get("id")), { name: text(form, "name"), mobile: text(form, "mobile") }));
+  if (result.error) return result;
   s.setLeave(id(form.get("id")), isIsoDate(from) ? from : "", isIsoDate(until) ? until : "");
   refresh();
+  return {};
 }
 export async function archivePerson(form: FormData) {
   await requireOffice();
   store().archivePerson(id(form.get("id")));
   rosterChanged();
 }
+/** Puts a removed person back on the team. */
+export async function restorePerson(form: FormData): Promise<PersonResult> {
+  await requireOffice();
+  const result = withName(() => store().restorePerson(id(form.get("id"))));
+  if (!result.error) rosterChanged();
+  return result;
+}
 
 // ----- sending (mock) and access -----
 /** Mock: records the message in the fake group chat. The real app opens WhatsApp here. */
 export async function sendWeek(form: FormData) {
   await requireOffice();
-  const week = day(form.get("week"));
+  const week = mondayOf(day(form.get("week")));
   const oneDay = text(form, "day");
   const s = store();
   const what = isIsoDate(oneDay) ? longLabel(oneDay) : `the week of ${longLabel(week)}`;
   // The message keeps the picture as it is now. A later change to the roster does not change a sent picture.
-  const picture = new Uint8Array(await weekPicture(s.crewWeek(mondayOf(week)), oneDay).arrayBuffer());
-  s.send("whatsapp", `Roster for ${what}.\nTap for the latest version: ${await origin()}/c/${s.tokens().crew}?week=${week}`, { picture, week });
+  const picture = new Uint8Array(await weekPicture(s.crewWeek(week), oneDay).arrayBuffer());
+  s.send("whatsapp", `Roster for ${what}.\nTap for the latest version: ${await origin()}/c/${s.tokens().crew}?week=${week}`, { picture, week, day: isIsoDate(oneDay) ? oneDay : undefined });
   redirect("/mock-whatsapp");
 }
 /** Mock: records a text message. The real app sends an SMS here. */
@@ -199,6 +254,8 @@ export async function removeDevice(form: FormData) {
   await requireOffice();
   store().removeDevice(id(form.get("id")));
   refresh();
+  // This takes "New links are ready" off the page, if it is there.
+  redirect("/access");
 }
 /** Stops the old links and signs out every other device. This device stays signed in. */
 export async function makeNewLinks() {
@@ -206,4 +263,6 @@ export async function makeNewLinks() {
   store().rotateTokens();
   await signInDevice((await headers()).get("user-agent") ?? "");
   refresh();
+  // The page looks almost the same after this. The address tells the page to say that the links are new.
+  redirect("/access?done=links");
 }

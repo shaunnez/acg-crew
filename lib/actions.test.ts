@@ -32,13 +32,15 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   setLeave: () => actions.setLeave(form({ person: "1", leaveUntil: "2026-12-20", week: MON })),
   addCrew: () => actions.addCrew([1, 2]),
   copyLastWeek: () => actions.copyLastWeek(form({ week: "2026-12-21" })),
-  saveSiteDay: () => actions.saveSiteDay(1, MON, [9], "New note"),
-  saveSite: () => actions.saveSite(form({ name: "New site" })),
+  saveSiteDay: () => actions.saveSiteDay(1, MON, [1], [9], "New note"),
+  saveSite: () => actions.saveSite(undefined, form({ name: "New site" })),
   archiveSite: () => actions.archiveSite(form({ id: "1" })),
+  restoreSite: () => actions.restoreSite(form({ id: "1" })),
   addPerson: () => actions.addPerson(form({ name: "New person" })),
   addPeopleList: () => actions.addPeopleList(form({ names: "A\nB" })),
   savePerson: () => actions.savePerson(form({ id: "1", name: "Changed", mobile: "", leaveUntil: "" })),
   archivePerson: () => actions.archivePerson(form({ id: "1" })),
+  restorePerson: () => actions.restorePerson(form({ id: "1" })),
   sendWeek: () => actions.sendWeek(form({ week: MON })),
   textOfficeLink: () => actions.textOfficeLink(form({ mobile: "021 555 0199" })),
   sendJobs: () => actions.sendJobs(form({ date: MON })),
@@ -66,9 +68,84 @@ describe("actions with no office cookie", () => {
 });
 
 describe("actions with the office cookie", () => {
+  it("copies last week one time, and gives the number of new places to the board", async () => {
+    jar.set("acg_office", store().tokens().office);
+    store().assign(1, 1, "2027-05-31");
+    await expect(actions.copyLastWeek(form({ week: "2027-06-07" }))).rejects.toThrow("REDIRECT /?week=2027-06-07&copied=1");
+    await expect(actions.copyLastWeek(form({ week: "2027-06-07" }))).rejects.toThrow("REDIRECT /?week=2027-06-07&copied=0");
+  });
+  it("gives the people forms an error for a name that the team has, and adds only the new names of a list", async () => {
+    jar.set("acg_office", store().tokens().office);
+    const before = dump();
+    expect(await actions.addPerson(form({ name: "sam" }))).toEqual({ error: 'There is a "Sam" already. Add a letter, for example "Sam T".' });
+    expect(await actions.addPerson(form({ name: " " }))).toEqual({ error: "Type a name for the person." });
+    expect(await actions.savePerson(form({ id: "1", name: "Sam", mobile: "", leaveUntil: "2026-12-20" }))).toEqual({ error: 'There is a "Sam" already. Add a letter, for example "Sam T".' });
+    expect(await actions.addPeopleList(form({ names: " \n " }))).toEqual({ error: "Type one name on each line." });
+    expect(dump()).toBe(before);
+    expect(await actions.addPeopleList(form({ names: "Zed\nSam\nzed\nYan" }))).toEqual({
+      ok: "Added 2 people.",
+      error: 'Not added, because the team has these names already: Sam, zed. Add a letter, for example "Sam T".',
+    });
+    expect(await actions.addPerson(form({ name: "Xan" }))).toEqual({ ok: "Added Xan." });
+    expect(store().people().slice(-3).map((p) => p.name)).toEqual(["Zed", "Yan", "Xan"]);
+  });
+  it("puts a removed person back, and refuses while a different person has the name", async () => {
+    jar.set("acg_office", store().tokens().office);
+    const ben = store().people().find((p) => p.name === "Ben")!;
+    await actions.archivePerson(form({ id: String(ben.id) }));
+    await actions.addPerson(form({ name: "Ben" }));
+    expect(await actions.restorePerson(form({ id: String(ben.id) }))).toEqual({ error: 'There is a "Ben" on the team now. Change that name first, for example to "Ben T".' });
+    expect(await actions.savePerson(form({ id: String(store().people().at(-1)!.id), name: "Ben T", mobile: "" }))).toEqual({});
+    expect(await actions.restorePerson(form({ id: String(ben.id) }))).toEqual({});
+    expect(store().archivedPeople()).toEqual([]);
+  });
+  it("makes new links, keeps this device signed in, and tells the page to say that the links are new", async () => {
+    const old = store().tokens();
+    jar.set("acg_office", old.office);
+    await expect(actions.makeNewLinks()).rejects.toThrow("REDIRECT /access?done=links");
+    expect(store().canRead(old.crew)).toBe(false);
+    expect(store().devices().map((d) => d.token)).toEqual([jar.get("acg_office")]);
+  });
   it("changes the roster", async () => {
     jar.set("acg_office", store().tokens().office);
     await actions.setPersonDays(1, 2, [MON]);
     expect(store().assignments(MON).filter((a) => a.personId === 1 && a.date === MON).map((a) => a.siteId)).toEqual([2]);
+  });
+  it("gives the site form an error and the typed values, and saves no site", async () => {
+    jar.set("acg_office", store().tokens().office);
+    const before = dump();
+    expect(await actions.saveSite(undefined, form({ name: "  ", address: "1 Test Road" }))).toMatchObject({ error: "Type a site name.", values: { address: "1 Test Road" } });
+    expect(await actions.saveSite(undefined, form({ name: "Test site", firstDay: "Monday" }))).toMatchObject({ error: "Choose the first day from the calendar.", values: { name: "Test site" } });
+    expect(dump()).toBe(before);
+  });
+  it("saves a site with its first day as typed, and goes back to the same week", async () => {
+    jar.set("acg_office", store().tokens().office);
+    await expect(actions.saveSite(undefined, form({ name: "Test site", firstDay: "2025-03-03", week: MON }))).rejects.toThrow(`REDIRECT /?week=${MON}`);
+    const site = store().sites().at(-1)!;
+    expect(site).toMatchObject({ name: "Test site", firstDay: "2025-03-03" });
+    // A second save does not move an old first day to a different year.
+    await expect(actions.saveSite(undefined, form({ id: String(site.id), name: "Test site", firstDay: "2025-03-03", week: "soon" }))).rejects.toThrow(/REDIRECT \/$/);
+    expect(store().sites().at(-1)).toMatchObject({ firstDay: "2025-03-03" });
+    await expect(actions.archiveSite(form({ id: String(site.id), week: MON }))).rejects.toThrow(`REDIRECT /?week=${MON}`);
+    await actions.restoreSite(form({ id: String(site.id) }));
+    expect(store().sites().at(-1)).toMatchObject({ id: site.id });
+  });
+  it("saves the crew from the phone as a difference, and changes the note only if the phone changed it", async () => {
+    jar.set("acg_office", store().tokens().office);
+    const DAY = "2027-03-01";
+    const crew = () => store().assignments(DAY).filter((a) => a.siteId === 2 && a.date === DAY).map((a) => a.personId);
+    const note = () => store().sites().find((x) => x.id === 2)!.note;
+    const before = note();
+    // The phone showed nobody on the site. Then the office put person 3 on the site.
+    store().assign(2, 3, DAY);
+    expect(await actions.saveSiteDay(2, DAY, [], [1, 2], null)).toBeUndefined();
+    expect(crew()).toEqual([1, 2, 3]);
+    expect(note()).toBe(before);
+    expect(store().messages().at(-1)!.body).toContain(`${store().people().filter((p) => p.id <= 3).map((p) => p.name).join(", ")}.`);
+    await actions.saveSiteDay(2, DAY, [1, 2, 3], [1, 3], " Wet floor ");
+    expect(crew()).toEqual([1, 3]);
+    expect(note()).toBe("Wet floor");
+    expect(store().messages().at(-1)!.body).toContain("Note: Wet floor");
+    expect(await actions.saveSiteDay(999, DAY, [], [1], null)).toEqual({ error: "That site does not exist now. Reload the page." });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, currentWeek, hourOf, todayIso, changesSince, findClashes, isIsoDate, mondayOf, nextWorkDay, parseDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays } from "./roster";
+import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays } from "./roster";
 
 describe("dates", () => {
   it("finds the Monday of a week", () => {
@@ -50,6 +50,30 @@ describe("findClashes", () => {
   });
 });
 
+describe("the warning strip", () => {
+  const people = [
+    { id: 7, name: "Mike", leaveFrom: "", leaveUntil: "" },
+    { id: 8, name: "Tane", leaveFrom: "2026-12-09", leaveUntil: "2026-12-10" },
+  ];
+  const sites = [{ id: 1, name: "Dock St warehouse" }, { id: 2, name: "Marina apartments" }];
+
+  it("reports a person who is on a site on a day of leave", () => {
+    const week = [{ siteId: 1, personId: 8, date: "2026-12-08" }, { siteId: 1, personId: 8, date: "2026-12-09" }, { siteId: 1, personId: 7, date: "2026-12-09" }];
+    expect(findLeaveClashes(week, people)).toEqual([{ personId: 8, date: "2026-12-09", siteIds: [1] }]);
+    expect(clashText(week, people, sites)).toBe("Tane is on leave on Wed 9, but is on Dock St warehouse.");
+  });
+  it("gives the first sentences and the number of the other clashes", () => {
+    const week = [
+      { siteId: 1, personId: 7, date: "2026-12-11" }, { siteId: 2, personId: 7, date: "2026-12-11" },
+      { siteId: 1, personId: 8, date: "2026-12-09" }, { siteId: 1, personId: 8, date: "2026-12-10" },
+    ];
+    expect(clashText(week, people, sites)).toBe("Mike is on Dock St warehouse and Marina apartments on Fri 11. Tane is on leave on Wed 9, but is on Dock St warehouse. And 1 more.");
+  });
+  it("gives no text for a roster with no clash", () => {
+    expect(clashText([{ siteId: 1, personId: 7, date: "2026-12-11" }], people, sites)).toBe("");
+  });
+});
+
 describe("changes since the last send", () => {
   it("lists only the people and days that differ", () => {
     const sent = ["1|1|2026-12-07", "1|2|2026-12-07"];
@@ -59,15 +83,6 @@ describe("changes since the last send", () => {
   it("skips Sunday for the next work day", () => {
     expect(nextWorkDay("2026-12-05")).toBe("2026-12-07"); // Saturday
     expect(nextWorkDay("2026-12-07")).toBe("2026-12-08");
-  });
-});
-
-describe("a day typed as text", () => {
-  it("reads the format that the form shows", () => {
-    expect(parseDay("Mon 7 Dec", "2026-12-05")).toBe("2026-12-07");
-    expect(parseDay("14 jan", "2026-12-05")).toBe("2027-01-14");
-    expect(parseDay("2026-12-09", "2026-12-05")).toBe("2026-12-09");
-    expect(parseDay("soon", "2026-12-05")).toBe("");
   });
 });
 

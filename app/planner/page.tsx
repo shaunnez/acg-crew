@@ -4,7 +4,10 @@ import { addDays, currentWeek, dateLabel, dayName, isIsoDate, longLabel, mondayO
 import { store } from "@/lib/store";
 import { addJob, sendJobs, setLeave } from "../actions";
 import { OfficeShell } from "../office-shell";
+import { SubmitButton } from "../submit-button";
 import { PlannerGrid } from "./planner-grid";
+
+export const metadata = { title: "Two weeks by person · ACG roster" };
 
 const STATUS = {
   confirmed: <span className="ok-text">Confirmed</span>,
@@ -48,7 +51,7 @@ function AutoMessages() {
       {rows.length > 0 && (!sent || noReply > 0) && (
         <form action={sendJobs} className="stack" style={{ marginTop: 8 }}>
           <input type="hidden" name="date" value={date} />
-          <button className="btn primary">{sent ? `Send again to ${noReply} ${noReply === 1 ? "person" : "people"}` : "Send these messages now"}</button>
+          <SubmitButton>{sent ? `Send again to ${noReply} ${noReply === 1 ? "person" : "people"}` : "Send these messages now"}</SubmitButton>
         </form>
       )}
       <div className="muted small" style={{ marginTop: 4 }}>
@@ -58,7 +61,7 @@ function AutoMessages() {
   );
 }
 
-function Planner({ week, add }: { week: string; add?: string }) {
+function Planner({ week, add, error }: { week: string; add?: string; error?: string }) {
   const s = store();
   const days = [...weekDays(week), ...weekDays(addDays(week, 7))];
   const people = s.who();
@@ -93,7 +96,7 @@ function Planner({ week, add }: { week: string; add?: string }) {
               </div>
             </div>
             <div className="muted small">The person leaves all other sites on these days. Sunday is not a work day.</div>
-            <div className="cols-2"><Link className="btn" href={back}>Cancel</Link><button className="btn primary">Save job</button></div>
+            <div className="cols-2"><Link className="btn" href={back}>Cancel</Link><SubmitButton>Save job</SubmitButton></div>
           </form>
         )}
         {add === "leave" && (
@@ -111,8 +114,9 @@ function Planner({ week, add }: { week: string; add?: string }) {
                 <input id="plan-until" name="leaveUntil" type="date" className="input" />
               </div>
             </div>
+            {error === "dates" && <div className="form-error" role="alert">The last day of the leave is before the first day. Change one of the dates.</div>}
             <div className="muted small">To end a leave, save with no last day.</div>
-            <div className="cols-2"><Link className="btn" href={back}>Cancel</Link><button className="btn primary">Save leave</button></div>
+            <div className="cols-2"><Link className="btn" href={back}>Cancel</Link><SubmitButton>Save leave</SubmitButton></div>
           </form>
         )}
         <PlannerGrid days={days} people={people} sites={sites} assignments={s.assignments(week, 2)} />
@@ -122,8 +126,8 @@ function Planner({ week, add }: { week: string; add?: string }) {
   );
 }
 
-export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ week?: string; add?: string }> }) {
-  const { week: asked, add } = await searchParams;
+export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ week?: string; add?: string; error?: string }> }) {
+  const { week: asked, add, error } = await searchParams;
   const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
   return (
     <OfficeShell
@@ -140,7 +144,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         </>
       }
     >
-      <Planner week={week} add={add} />
+      <Planner week={week} add={add} error={error} />
     </OfficeShell>
   );
 }
