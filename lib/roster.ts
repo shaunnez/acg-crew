@@ -2,6 +2,11 @@
 
 export type Assignment = { siteId: number; personId: number; date: string };
 export type Clash = { personId: number; date: string; siteIds: number[] };
+/** A person with no mobile number. It is safe to send this to a browser. An empty `leaveFrom` means that the leave started before now. */
+export type Who = { id: number; name: string; leaveFrom: string; leaveUntil: string };
+
+/** True if the person is on leave on this date. */
+export const isOnLeave = (p: Pick<Who, "leaveFrom" | "leaveUntil">, date: string) => date >= p.leaveFrom && date <= p.leaveUntil;
 
 export const SITE_COLORS = [
   { dot: "#C2410C", tint: "#FFE4CC" },
@@ -20,7 +25,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const utc = (iso: string) => new Date(iso + "T00:00:00Z");
 
 export function isIsoDate(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(utc(value).getTime());
+  // The second check refuses a date that does not exist, for example 2026-02-31.
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(utc(value).getTime()) && utc(value).toISOString().slice(0, 10) === value;
 }
 
 export function addDays(iso: string, n: number): string {
@@ -38,10 +44,27 @@ export function weekDays(weekStart: string): string[] {
   return [0, 1, 2, 3, 4, 5].map((n) => addDays(weekStart, n));
 }
 
-/** The local calendar date of the server, as YYYY-MM-DD. */
+/** The company is in Auckland. The server can be in a different time zone. */
+export const TIME_ZONE = "Pacific/Auckland";
+
+/** The calendar date in Auckland, as YYYY-MM-DD. */
 export function todayIso(now = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** The hour in Auckland, 0 to 23. */
+export function hourOf(now = new Date()): number {
+  return Number(new Intl.DateTimeFormat("en-NZ", { timeZone: TIME_ZONE, hour: "numeric", hourCycle: "h23" }).format(now));
+}
+
+/** "5:00 pm" in Auckland. */
+export function timeLabel(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-NZ", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
+}
+
+/** The Monday of the week to show first. Sunday has no roster, so on Sunday it is the next week. */
+export function currentWeek(today = todayIso()): string {
+  return mondayOf(utc(today).getUTCDay() === 0 ? addDays(today, 1) : today);
 }
 
 /** "Mon 7" */
@@ -129,11 +152,11 @@ export const mapLink = (address: string) => `https://www.google.com/maps/search/
 export type Bar = { start: number; span: number; kind: "site" | "clash" | "leave" | "free"; siteId: number };
 
 /** One row of the planner: runs of days with the same status. A run stops at the end of a week of 6 days. */
-export function personBars(days: string[], mine: Assignment[], leaveUntil: string): Bar[] {
+export function personBars(days: string[], mine: Assignment[], person: Pick<Who, "leaveFrom" | "leaveUntil">): Bar[] {
   const bars: Bar[] = [];
   days.forEach((date, i) => {
     const sites = mine.filter((a) => a.date === date).map((a) => a.siteId);
-    const kind = sites.length > 1 ? "clash" : sites.length === 1 ? "site" : date <= leaveUntil ? "leave" : "free";
+    const kind = sites.length > 1 ? "clash" : sites.length === 1 ? "site" : isOnLeave(person, date) ? "leave" : "free";
     const siteId = kind === "site" ? sites[0] : 0;
     const last = bars[bars.length - 1];
     if (last && i % 6 !== 0 && last.kind === kind && last.siteId === siteId) last.span += 1;

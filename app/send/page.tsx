@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { origin } from "@/lib/auth";
-import { changesSince, dayLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, type Change } from "@/lib/roster";
+import { changesSince, currentWeek, dayLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, type Change } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { sendWeek } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -90,7 +90,7 @@ export default async function SendPage({ searchParams }: { searchParams: Promise
   const day = only === "tomorrow" ? nextWorkDay(todayIso()) : undefined;
   return (
     <OfficeShell>
-      <Send week={mondayOf(day ?? (isIsoDate(week) ? week : todayIso()))} day={day} />
+      <Send week={day || isIsoDate(week) ? mondayOf(day ?? week!) : currentWeek()} day={day} />
     </OfficeShell>
   );
 }

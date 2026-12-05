@@ -49,7 +49,7 @@ export function PeopleList({ people, leaders, today }: { people: Person[]; leade
               <div className="list-row">
                 <div className="grow">
                   <div className="name">{p.name}</div>
-                  {onLeave ? <div className="detail warn">On leave to {longLabel(p.leaveUntil)}</div>
+                  {onLeave ? <div className="detail warn">On leave {p.leaveFrom > today ? `from ${longLabel(p.leaveFrom)} ` : ""}to {longLabel(p.leaveUntil)}</div>
                     : !p.mobile ? <div className="detail warn">No mobile number. Messages cannot reach {p.name}.</div>
                     : <div className="detail">{p.mobile}{leaders.includes(p.id) ? " · Leading hand" : ""}</div>}
                 </div>
@@ -65,10 +65,11 @@ export function PeopleList({ people, leaders, today }: { people: Person[]; leade
               {openId === p.id && (
                 <form className="panel" style={{ marginBottom: 10 }} action={async (form) => { await savePerson(form); setOpenId(0); }}>
                   <input type="hidden" name="id" value={p.id} />
-                  <div className="cols-3">
+                  <div className="cols-2">
                     <div className="field"><label htmlFor={`name-${p.id}`}>Name</label><input id={`name-${p.id}`} name="name" className="input" defaultValue={p.name} required /></div>
                     <div className="field"><label htmlFor={`mobile-${p.id}`}>Mobile</label><input id={`mobile-${p.id}`} name="mobile" type="tel" className="input" defaultValue={p.mobile} /></div>
-                    <div className="field"><label htmlFor={`leave-${p.id}`}>On leave to</label><input id={`leave-${p.id}`} name="leaveUntil" type="date" className="input" defaultValue={p.leaveUntil} /></div>
+                    <div className="field"><label htmlFor={`from-${p.id}`}>First day of leave</label><input id={`from-${p.id}`} name="leaveFrom" type="date" className="input" defaultValue={p.leaveFrom} /></div>
+                    <div className="field"><label htmlFor={`leave-${p.id}`}>Last day of leave</label><input id={`leave-${p.id}`} name="leaveUntil" type="date" className="input" defaultValue={p.leaveUntil} /></div>
                   </div>
                   <div className="cols-3">
                     <button className="btn primary">Save</button>

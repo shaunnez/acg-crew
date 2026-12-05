@@ -1,7 +1,6 @@
-import { longLabel, todayIso } from "@/lib/roster";
+import { longLabel, timeLabel, todayIso } from "@/lib/roster";
 import type { Message } from "@/lib/store";
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" });
 const dayOf = (m: Message) => todayIso(new Date(m.sentAt));
 
 /** WhatsApp text: *word* shows as bold, and an address is a link. */
@@ -30,7 +29,7 @@ export function Chat({ messages, group = false }: { messages: Message[]; group?:
             {/* eslint-disable-next-line @next/next/no-img-element -- the picture comes from the database */}
             {m.hasPicture > 0 && <img src={`/api/picture/${m.id}`} alt="Picture of the roster" />}
             <Text body={m.body} />
-            <span className="time">{time(m.sentAt)}</span>
+            <span className="time">{timeLabel(m.sentAt)}</span>
           </div>
         </div>
       ))}

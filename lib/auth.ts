@@ -8,7 +8,9 @@ export async function officeToken(): Promise<string | undefined> {
 }
 
 export async function isOffice(): Promise<boolean> {
-  return store().canWrite(await officeToken());
+  // Read the cookie first. Then a build does not open the database for a page that it cannot prerender.
+  const token = await officeToken();
+  return store().canWrite(token);
 }
 
 /** Every action that changes data calls this first. The crew link has no office cookie, so it cannot write. */
@@ -28,11 +30,15 @@ export function deviceLabel(userAgent: string): string {
 /** Remembers this device as an office device for one year. */
 export async function signInDevice(userAgent: string): Promise<void> {
   const token = store().addDevice(deviceLabel(userAgent));
-  (await cookies()).set(OFFICE_COOKIE, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  (await cookies()).set(OFFICE_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
 }
 
-/** "http://localhost:3000". The links on the screens and in the messages start with this. */
+/**
+ * "http://localhost:3000". The links on the screens and in the messages start with this.
+ * Behind a proxy, the request headers can hold an internal address. Then set APP_ORIGIN to the public address.
+ */
 export async function origin(): Promise<string> {
+  if (process.env.APP_ORIGIN) return process.env.APP_ORIGIN;
   const h = await headers();
   return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 }

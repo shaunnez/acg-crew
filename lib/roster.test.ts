@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { addDays, changesSince, findClashes, isIsoDate, mondayOf, nextWorkDay, parseDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays } from "./roster";
+import { addDays, currentWeek, hourOf, todayIso, changesSince, findClashes, isIsoDate, mondayOf, nextWorkDay, parseDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays } from "./roster";
 
 describe("dates", () => {
   it("finds the Monday of a week", () => {
     expect(mondayOf("2026-12-05")).toBe("2026-11-30"); // Saturday
     expect(mondayOf("2026-12-07")).toBe("2026-12-07"); // Monday
     expect(mondayOf("2026-12-06")).toBe("2026-11-30"); // Sunday
+  });
+  it("uses the date and the hour in Auckland, not in the time zone of the server", () => {
+    // 18:00 UTC on Monday is 7:00 am on Tuesday in Auckland.
+    expect(todayIso(new Date("2026-12-07T18:00:00Z"))).toBe("2026-12-08");
+    expect(hourOf(new Date("2026-12-07T18:00:00Z"))).toBe(7);
+  });
+  it("shows the next week on Sunday", () => {
+    expect(currentWeek("2026-12-05")).toBe("2026-11-30"); // Saturday
+    expect(currentWeek("2026-12-06")).toBe("2026-12-07"); // Sunday
+  });
+  it("refuses a date that does not exist", () => {
+    expect(isIsoDate("2026-02-31")).toBe(false);
+    expect(isIsoDate("2026-02-28")).toBe(true);
   });
   it("gives Monday to Saturday", () => {
     expect(weekDays("2026-12-07")).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"]);
@@ -64,7 +77,7 @@ describe("planner", () => {
 
   it("joins the days on one site into one bar, and stops a bar at the end of the week", () => {
     const mine = [job(1, "2026-12-11"), job(1, "2026-12-12"), job(1, "2026-12-14"), job(2, "2026-12-15")];
-    expect(personBars(days, mine, "")).toEqual([
+    expect(personBars(days, mine, { leaveFrom: "", leaveUntil: "" })).toEqual([
       { start: 0, span: 4, kind: "free", siteId: 0 },
       { start: 4, span: 2, kind: "site", siteId: 1 },
       { start: 6, span: 1, kind: "site", siteId: 1 },
@@ -73,8 +86,8 @@ describe("planner", () => {
     ]);
   });
   it("shows leave, and a day with 2 sites", () => {
-    const bars = personBars(days.slice(0, 3), [job(1, "2026-12-09"), job(2, "2026-12-09")], "2026-12-08");
-    expect(bars.map((b) => b.kind)).toEqual(["leave", "clash"]);
+    const bars = personBars(days.slice(0, 4), [job(1, "2026-12-10"), job(2, "2026-12-10")], { leaveFrom: "2026-12-08", leaveUntil: "2026-12-09" });
+    expect(bars.map((b) => b.kind)).toEqual(["free", "leave", "clash"]);
   });
   it("makes a short site name", () => {
     expect(shortName("Dock St warehouse")).toBe("Dock St");

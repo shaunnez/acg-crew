@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { dayLabel, longLabel, personBars, shortName, SITE_COLORS, type Assignment, type Bar } from "@/lib/roster";
+import { dayLabel, longLabel, personBars, shortName, SITE_COLORS, type Assignment, type Bar, type Who } from "@/lib/roster";
 import { setPersonDays, swapDays } from "../actions";
 
 type Props = {
   /** 2 weeks: 12 days. */
   days: string[];
-  people: { id: number; name: string; leaveUntil: string }[];
+  people: Who[];
   sites: { id: number; name: string; color: number }[];
   assignments: Assignment[];
 };
@@ -22,7 +22,7 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
   const [busy, startTransition] = useTransition();
 
   const siteOf = new Map(sites.map((s) => [s.id, s]));
-  const rows = people.map((p) => ({ p, bars: personBars(days, assignments.filter((a) => a.personId === p.id), p.leaveUntil) }));
+  const rows = people.map((p) => ({ p, bars: personBars(days, assignments.filter((a) => a.personId === p.id), p) }));
   const jobBar = (personId: number, start: number) => rows.find((r) => r.p.id === personId)?.bars.find((b) => b.start === start && b.kind === "site");
   const daysOf = (bar: Bar) => days.slice(bar.start, bar.start + bar.span);
 

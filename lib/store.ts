@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { getDb, newToken } from "./db";
-import { addDays, assignmentKey, changeMessage, jobMessage, mondayOf, shortName, SITE_COLORS, type Assignment, type JobSite } from "./roster";
+import { addDays, assignmentKey, changeMessage, jobMessage, mondayOf, shortName, SITE_COLORS, type Assignment, type JobSite, type Who } from "./roster";
 
 export type Site = {
   id: number; name: string; address: string; work: string; firstDay: string; days: number;
@@ -9,7 +9,7 @@ export type Site = {
   bring: string; contact: string;
 };
 export type SiteInput = { name: string } & Partial<Omit<Site, "id" | "name" | "color">>;
-export type Person = { id: number; name: string; mobile: string; leaveUntil: string };
+export type Person = Who & { mobile: string };
 export type Crew = { id: number; memberIds: number[] };
 export type Device = { id: number; token: string; label: string; createdAt: string };
 /** `hasPicture` and `fromCrew` are 0 or 1. */
@@ -20,7 +20,7 @@ export type Notice = { personId: number; date: string; siteIds: number[]; status
 export type CrewWeek = {
   weekStart: string;
   sites: Omit<Site, "firstDay" | "days">[];
-  people: { id: number; name: string; leaveUntil: string }[];
+  people: Who[];
   assignments: Assignment[];
   /** Keys of the week as it was last sent, or null if it was never sent. */
   lastSent: string[] | null;
@@ -104,7 +104,13 @@ export function makeStore(db: DatabaseSync) {
       return token;
     },
     devices: () => all<Device>("SELECT id, token, label, created_at AS createdAt FROM devices ORDER BY id"),
-    removeDevice: (id: number) => void run("DELETE FROM devices WHERE id = ?", id),
+    /** Removes a device. It also makes a new office link, or the removed device can open the old link again. Other devices stay signed in. */
+    removeDevice(id: number) {
+      transaction(() => {
+        run("DELETE FROM devices WHERE id = ?", id);
+        run("UPDATE settings SET value = ? WHERE key = 'office_token'", newToken());
+      });
+    },
 
     // ----- sites -----
     sites: () => all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 0 ORDER BY id`),
@@ -126,14 +132,17 @@ export function makeStore(db: DatabaseSync) {
     archiveSite: (id: number) => void run("UPDATE sites SET archived = 1 WHERE id = ?", id),
 
     // ----- people and crews -----
-    people: () => all<Person>("SELECT id, name, mobile, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
+    people: () => all<Person>("SELECT id, name, mobile, leave_from AS leaveFrom, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
+    /** The people with no mobile numbers. The boards and the crew link use this. */
+    who: (): Who[] => store.people().map(({ id, name, leaveFrom, leaveUntil }) => ({ id, name, leaveFrom, leaveUntil })),
     addPerson: (name: string, mobile = ""): number =>
       Number(run("INSERT INTO people (name, mobile) VALUES (?, ?)", requireName(name, "person"), mobile.trim()).lastInsertRowid),
-    updatePerson(id: number, input: { name: string; mobile: string; leaveUntil: string }) {
-      run("UPDATE people SET name = ?, mobile = ?, leave_until = ? WHERE id = ?", requireName(input.name, "person"), input.mobile.trim(), input.leaveUntil, id);
+    updatePerson(id: number, input: { name: string; mobile: string }) {
+      run("UPDATE people SET name = ?, mobile = ? WHERE id = ?", requireName(input.name, "person"), input.mobile.trim(), id);
     },
     archivePerson: (id: number) => void run("UPDATE people SET archived = 1 WHERE id = ?", id),
-    setLeave: (id: number, leaveUntil: string) => void run("UPDATE people SET leave_until = ? WHERE id = ?", leaveUntil, id),
+    /** Leave from one date to one date. An empty `until` ends the leave. An empty `from` means that the leave started before now. */
+    setLeave: (id: number, from: string, until: string) => void run("UPDATE people SET leave_from = ?, leave_until = ? WHERE id = ?", until ? from : "", until, id),
     /** Crews with their active members. The first member is the leading hand. */
     crews(): Crew[] {
       const rows = all<{ crewId: number; personId: number }>(
@@ -190,6 +199,8 @@ export function makeStore(db: DatabaseSync) {
     placeCrew(crewId: number, siteId: number, date: string) {
       const crew = store.crews().find((c) => c.id === crewId);
       if (!crew) throw new Error("That crew does not exist. Reload the page.");
+      // A different device can archive the site while this board is open.
+      if (!store.sites().some((x) => x.id === siteId)) throw new Error("That site does not exist now. Reload the page.");
       transaction(() => crew.memberIds.forEach((personId) => store.setPersonDays(personId, siteId, [date])));
     },
     /** Makes the people on one site and day equal to the given list. */
@@ -210,7 +221,7 @@ export function makeStore(db: DatabaseSync) {
       return {
         weekStart,
         sites: store.sites().map(({ id, name, address, work, startTime, shift, note, color, bring, contact }) => ({ id, name, address, work, startTime, shift, note, color, bring, contact })),
-        people: store.people().map(({ id, name, leaveUntil }) => ({ id, name, leaveUntil })),
+        people: store.who(),
         assignments: store.assignments(weekStart),
         lastSent: store.lastSent(weekStart),
       };

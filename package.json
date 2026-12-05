@@ -2,11 +2,17 @@
   "name": "acg-roster",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.16 <23"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
     "next": "16.5.0",

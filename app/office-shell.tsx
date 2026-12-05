@@ -44,9 +44,9 @@ export async function OfficeShell(props: {
   const Title = active === "board" || active === "planner" ? "h1" : "div";
   return (
     <>
-      {/* The phone board has its own top row, as in the design. */}
-      <div className={week ? "desktop-only" : undefined}>
-        <header className="bar">
+      <div>
+        {/* The phone board has its own top row, as in the design. The tabs stay, so a phone can reach each page. */}
+        <header className={week ? "bar desktop-only" : "bar"}>
           <div className="bar-group bar-left">
             <Title className="brand">ACG roster</Title>
             {week && (
@@ -70,7 +70,7 @@ export async function OfficeShell(props: {
         </header>
         <nav className="tabs" aria-label="Pages">
           {TABS.map((tab) => (
-            <Link key={tab.key} href={tab.href} className={tab.key === active ? "active" : undefined}>{tab.label}</Link>
+            <Link key={tab.key} href={tab.href} className={tab.key === active ? "active" : undefined} aria-current={tab.key === active ? "page" : undefined}>{tab.label}</Link>
           ))}
         </nav>
       </div>

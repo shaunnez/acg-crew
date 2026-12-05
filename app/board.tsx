@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
-import { dayLabel, dayName, findClashes, SITE_COLORS, type Assignment } from "@/lib/roster";
+import { dayLabel, findClashes, isOnLeave, longLabel, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
 import type { Crew, Site } from "@/lib/store";
 import { addCrew, placeCrew, takeOff } from "./actions";
 
@@ -11,7 +11,7 @@ export type BoardData = {
   /** The day that is selected when the board opens. */
   initialDay: string;
   sites: Site[];
-  people: { id: number; name: string; leaveUntil: string }[];
+  people: Who[];
   crews: Crew[];
   assignments: Assignment[];
 };
@@ -71,8 +71,8 @@ export function Board({ days, initialDay, sites, people, crews, assignments }: B
   const pickedCrew = crews.find((c) => c.id === picked);
 
   const busyToday = new Set(onDay(day).map((a) => a.personId));
-  const onLeave = people.filter((p) => p.leaveUntil >= day);
-  const free = people.filter((p) => !busyToday.has(p.id) && p.leaveUntil < day);
+  const onLeave = people.filter((p) => isOnLeave(p, day));
+  const free = people.filter((p) => !busyToday.has(p.id) && !isOnLeave(p, day));
 
   const clashText = clashes.slice(0, 2)
     .map((c) => `${nameOf.get(c.personId)} is on ${c.siteIds.map((id) => siteOf.get(id)).join(" and ")} on ${dayLabel(c.date)}.`).join(" ")
@@ -189,7 +189,7 @@ export function Board({ days, initialDay, sites, people, crews, assignments }: B
       <div className="tray">
         <span className="title">Not on a site, {dayLabel(day)}:</span>
         {free.map((p) => <span key={p.id} className="chip plain">{p.name}</span>)}
-        {onLeave.map((p) => <span key={p.id} className="chip leave">{p.name} · on leave to {dayName(p.leaveUntil)}</span>)}
+        {onLeave.map((p) => <span key={p.id} className="chip leave">{p.name} · on leave to {longLabel(p.leaveUntil)}</span>)}
         <span className="hint">Sample names and sites.</span>
       </div>
     </main>

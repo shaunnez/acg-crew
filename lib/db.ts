@@ -14,13 +14,16 @@ CREATE TABLE IF NOT EXISTS sites (
   bring TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS people (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL DEFAULT '', leave_until TEXT NOT NULL DEFAULT '',
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL DEFAULT '',
+  leave_from TEXT NOT NULL DEFAULT '', leave_until TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS crews (id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS crew_members (
   crew_id INTEGER NOT NULL, person_id INTEGER NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (crew_id, person_id));
 CREATE TABLE IF NOT EXISTS assignments (
   site_id INTEGER NOT NULL, person_id INTEGER NOT NULL, date TEXT NOT NULL, PRIMARY KEY (site_id, person_id, date));
+-- Most queries ask for a week or for one person on one day.
+CREATE INDEX IF NOT EXISTS assignments_by_date ON assignments (date, person_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS devices (
   id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, label TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -35,7 +38,7 @@ CREATE TABLE IF NOT EXISTS notices (
 `;
 
 /** Change this number when the tables change. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /** Fake data for local use. No real people and no real numbers. */
 function seed(db: DatabaseSync) {
@@ -82,6 +85,8 @@ export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
   if (hasTables && version !== SCHEMA_VERSION) {
     throw new Error(`The database file "${path}" is from a different version of the app. Stop the app, delete the file, and start the app again.`);
   }
+  // A reader, for example a backup tool, must not make a write fail.
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   const setToken = db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)");
@@ -96,6 +101,8 @@ export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
 const holder = globalThis as { rosterDb?: DatabaseSync };
 
 export function getDb(): DatabaseSync {
-  holder.rosterDb ??= openDb(process.env.ROSTER_DB ?? "data/roster.db", { seed: process.env.ROSTER_SEED !== "0" });
+  // Fake data is for development. In production, it is made only if ROSTER_SEED is 1.
+  const seed = process.env.ROSTER_SEED ? process.env.ROSTER_SEED === "1" : process.env.NODE_ENV !== "production";
+  holder.rosterDb ??= openDb(process.env.ROSTER_DB ?? "data/roster.db", { seed });
   return holder.rosterDb;
 }

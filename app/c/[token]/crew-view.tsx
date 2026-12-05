@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { changesSince, dayLabel, dayName, longLabel, mapLink, SITE_COLORS, type Assignment } from "@/lib/roster";
+import { changesSince, dayLabel, dayName, isOnLeave, longLabel, mapLink, SITE_COLORS, type Assignment } from "@/lib/roster";
 import type { CrewWeek } from "@/lib/store";
 
 // The phone remembers the picked name and "Got it". The server gets nothing from this page.
@@ -31,8 +31,8 @@ export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]
 
   function allSites() {
     const busy = new Set(week.assignments.filter((a) => a.date === day).map((a) => a.personId));
-    const onLeave = week.people.filter((p) => p.leaveUntil >= day);
-    const free = week.people.filter((p) => !busy.has(p.id) && p.leaveUntil < day);
+    const onLeave = week.people.filter((p) => isOnLeave(p, day));
+    const free = week.people.filter((p) => !busy.has(p.id) && !isOnLeave(p, day));
     const sites = week.sites.filter((s) => namesOn(s.id, day).length > 0);
     return (
       <>

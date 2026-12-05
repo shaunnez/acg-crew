@@ -1,4 +1,4 @@
-import { isIsoDate, mondayOf, todayIso, weekDays } from "@/lib/roster";
+import { currentWeek, isIsoDate, mondayOf, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { Board } from "./board";
 import { OfficeShell } from "./office-shell";
@@ -12,7 +12,7 @@ function WeekBoard({ week, day }: { week: string; day?: string }) {
     initialDay: day && days.includes(day) ? day : days.includes(todayIso()) ? todayIso() : days[0],
     sites: s.sites(),
     // The board needs no mobile numbers, so they stay on the server.
-    people: s.people().map(({ id, name, leaveUntil }) => ({ id, name, leaveUntil })),
+    people: s.who(),
     crews: s.crews(),
     assignments: s.assignments(week),
   };
@@ -27,7 +27,7 @@ function WeekBoard({ week, day }: { week: string; day?: string }) {
 
 export default async function BoardPage({ searchParams }: { searchParams: Promise<{ week?: string; day?: string }> }) {
   const { week: asked, day } = await searchParams;
-  const week = mondayOf(isIsoDate(asked) ? asked : todayIso());
+  const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
   return (
     <OfficeShell active="board" week={week}>
       <WeekBoard week={week} day={day} />

@@ -22,7 +22,7 @@ async function Access() {
             <div>For the WhatsApp group. Anyone with this link sees the board. They cannot change it.</div>
             <div className="link-row">
               <label htmlFor="crew-link" className="sr-only">Crew link</label>
-              <input id="crew-link" className="input" style={{ fontSize: 15 }} readOnly value={crewLink} />
+              <input id="crew-link" className="input" readOnly value={crewLink} />
               <CopyButton text={crewLink} />
             </div>
           </div>
@@ -32,7 +32,7 @@ async function Access() {
             <div>Only for people who make the roster. Open it once. The phone or computer then stays signed in.</div>
             <form className="link-row" action={textOfficeLink}>
               <label htmlFor="office-mobile" className="sr-only">Mobile number</label>
-              <input id="office-mobile" name="mobile" type="tel" className="input" style={{ fontSize: 15 }} placeholder="Mobile number" required />
+              <input id="office-mobile" name="mobile" type="tel" className="input" placeholder="Mobile number" required />
               <button className="btn primary" style={{ height: 48, padding: "0 18px", fontSize: 15 }}>Text the link</button>
             </form>
             <div className="label" style={{ marginTop: 4 }}>Can change the board now</div>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SEND_TIME } from "@/lib/auto";
-import { addDays, dateLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, todayIso, weekDays } from "@/lib/roster";
+import { addDays, currentWeek, dateLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { addJob, sendJobs, setLeave } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -61,7 +61,7 @@ function AutoMessages() {
 function Planner({ week, add }: { week: string; add?: string }) {
   const s = store();
   const days = [...weekDays(week), ...weekDays(addDays(week, 7))];
-  const people = s.people().map(({ id, name, leaveUntil }) => ({ id, name, leaveUntil }));
+  const people = s.who();
   const sites = s.sites().map(({ id, name, color }) => ({ id, name, color }));
   const back = `/planner?week=${week}`;
   const person = (
@@ -100,14 +100,18 @@ function Planner({ week, add }: { week: string; add?: string }) {
           <form className="panel" action={setLeave}>
             <h2>Add leave</h2>
             <input type="hidden" name="week" value={week} />
+            {person}
             <div className="cols-2">
-              {person}
               <div className="field">
-                <label htmlFor="plan-until">On leave to</label>
+                <label htmlFor="plan-from">First day of leave</label>
+                <input id="plan-from" name="leaveFrom" type="date" className="input" defaultValue={todayIso()} />
+              </div>
+              <div className="field">
+                <label htmlFor="plan-until">Last day of leave</label>
                 <input id="plan-until" name="leaveUntil" type="date" className="input" />
               </div>
             </div>
-            <div className="muted small">The leave starts today. To end a leave, save with no date.</div>
+            <div className="muted small">To end a leave, save with no last day.</div>
             <div className="cols-2"><Link className="btn" href={back}>Cancel</Link><button className="btn primary">Save leave</button></div>
           </form>
         )}
@@ -120,7 +124,7 @@ function Planner({ week, add }: { week: string; add?: string }) {
 
 export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ week?: string; add?: string }> }) {
   const { week: asked, add } = await searchParams;
-  const week = mondayOf(isIsoDate(asked) ? asked : todayIso());
+  const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
   return (
     <OfficeShell
       active="planner"

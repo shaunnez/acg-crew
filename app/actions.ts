@@ -69,8 +69,10 @@ export async function addJob(form: FormData) {
 /** The planner form "Add leave". An empty date ends the leave. */
 export async function setLeave(form: FormData) {
   await requireOffice();
+  const from = text(form, "leaveFrom");
   const until = text(form, "leaveUntil");
-  store().setLeave(id(form.get("person")), isIsoDate(until) ? until : "");
+  if (isIsoDate(from) && isIsoDate(until) && until < from) throw new Error("The last day of the leave is before the first day. Change one of the dates.");
+  store().setLeave(id(form.get("person")), isIsoDate(from) ? from : "", isIsoDate(until) ? until : "");
   refresh();
   redirect(`/planner?week=${day(form.get("week"))}`);
 }
@@ -145,8 +147,11 @@ export async function addPeopleList(form: FormData) {
 }
 export async function savePerson(form: FormData) {
   await requireOffice();
-  const leaveUntil = text(form, "leaveUntil");
-  store().updatePerson(id(form.get("id")), { name: text(form, "name"), mobile: text(form, "mobile"), leaveUntil: isIsoDate(leaveUntil) ? leaveUntil : "" });
+  const from = text(form, "leaveFrom");
+  const until = text(form, "leaveUntil");
+  const s = store();
+  s.updatePerson(id(form.get("id")), { name: text(form, "name"), mobile: text(form, "mobile") });
+  s.setLeave(id(form.get("id")), isIsoDate(from) ? from : "", isIsoDate(until) ? until : "");
   refresh();
 }
 export async function archivePerson(form: FormData) {

@@ -218,3 +218,28 @@ describe("fake chat", () => {
     expect(s.picture(999)).toBeNull();
   });
 });
+
+describe("review fixes", () => {
+  it("makes a new office link when a device is removed, and keeps the other devices", () => {
+    const old = s.tokens().office;
+    const gone = s.addDevice("Phone of a person who left");
+    const stays = s.addDevice("Office computer");
+    s.removeDevice(s.devices()[0].id);
+    expect(s.canWrite(gone)).toBe(false);
+    expect(s.canWrite(old)).toBe(false);
+    expect(s.canWrite(stays)).toBe(true);
+  });
+  it("refuses to put a crew on a site that is archived, and the crew stays on its site", () => {
+    const crew = s.addCrew([p1, p2]);
+    s.placeCrew(crew, siteA, MON);
+    s.archiveSite(siteB);
+    expect(() => s.placeCrew(crew, siteB, MON)).toThrow(/does not exist now/);
+    expect(on(siteA, MON)).toEqual([p1, p2]);
+  });
+  it("keeps leave with a first day and a last day, and gives no mobile numbers to the boards", () => {
+    s.setLeave(p1, "2027-01-04", "2027-01-15");
+    expect(s.who()[0]).toEqual({ id: p1, name: "Mike", leaveFrom: "2027-01-04", leaveUntil: "2027-01-15" });
+    s.setLeave(p1, "2027-01-04", "");
+    expect(s.who()[0].leaveFrom).toBe("");
+  });
+});

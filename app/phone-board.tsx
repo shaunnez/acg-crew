@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { addDays, dayName, longLabel, mondayOf } from "@/lib/roster";
+import { addDays, isOnLeave, longLabel, mondayOf, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
 import { saveSiteDay } from "./actions";
 import type { BoardData } from "./board";
@@ -19,9 +19,9 @@ function Sheet({ site, day, people, crews, sites, assignments }: SheetProps) {
 
   const leaders = new Set(crews.map((c) => c.memberIds[0]));
   const otherSite = (personId: number) => sites.find((s) => s.id === onDay.find((a) => a.personId === personId && a.siteId !== site.id)?.siteId);
-  const onLeave = (leaveUntil: string) => leaveUntil >= day;
+  const onLeave = (p: Who) => isOnLeave(p, day);
   // Order: on this site, then free, then on a different site, then on leave.
-  const rank = (p: { id: number; leaveUntil: string }) => (here.includes(p.id) ? 0 : onLeave(p.leaveUntil) ? 3 : otherSite(p.id) ? 2 : 1);
+  const rank = (p: Who) => (here.includes(p.id) ? 0 : onLeave(p) ? 3 : otherSite(p.id) ? 2 : 1);
   const list = [...people].sort((a, b) => rank(a) - rank(b));
 
   return (
@@ -31,11 +31,11 @@ function Sheet({ site, day, people, crews, sites, assignments }: SheetProps) {
       <div className="sheet-list">
       {list.map((p) => {
         const other = otherSite(p.id);
-        if (onLeave(p.leaveUntil) && !here.includes(p.id)) {
+        if (onLeave(p) && !here.includes(p.id)) {
           return (
             <label key={p.id} className="check off">
               <input type="checkbox" disabled /><span className="who">{p.name}</span>
-              <span className="small" style={{ fontWeight: 700, fontSize: 12 }}>On leave to {dayName(p.leaveUntil)}</span>
+              <span className="badge">On leave to {longLabel(p.leaveUntil)}</span>
             </label>
           );
         }
@@ -51,7 +51,7 @@ function Sheet({ site, day, people, crews, sites, assignments }: SheetProps) {
       })}
       </div>
       <label htmlFor="note" className="label" style={{ marginTop: 8 }}>Note for the crew</label>
-      <input id="note" className="input" style={{ height: 44, fontSize: 14 }} value={note} onChange={(e) => setNote(e.target.value)} />
+      <input id="note" className="input" style={{ height: 44 }} value={note} onChange={(e) => setNote(e.target.value)} />
       <button className="btn primary big" style={{ marginTop: 10 }} disabled={busy} onClick={() => startTransition(() => saveSiteDay(site.id, day, ticked, note))}>
         Save and notify {ticked.length} {ticked.length === 1 ? "person" : "people"}
       </button>
