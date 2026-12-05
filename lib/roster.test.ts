@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS } from "./roster";
+import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS } from "./roster";
 
 /** Monday to Saturday. */
 const SIX = DEFAULT_WORK_DAYS;
@@ -98,6 +98,29 @@ describe("changes since the last send", () => {
     expect(previousWorkDay("2026-12-07", SIX)).toBe("2026-12-05");
     expect(previousWorkDay("2026-12-07", MON_TO_FRI)).toBe("2026-12-04");
     expect(previousWorkDay("2026-12-07", [3])).toBe("2026-12-02"); // one work day in the week
+  });
+});
+
+describe("week board: put people on a site and day", () => {
+  const people = [
+    { id: 1, name: "Mike", leaveFrom: "", leaveUntil: "" },
+    { id: 2, name: "Tane", leaveFrom: "2026-12-08", leaveUntil: "2026-12-09" },
+    { id: 3, name: "Josh", leaveFrom: "", leaveUntil: "" },
+  ];
+  const sites = [{ id: 1, name: "Dock St" }, { id: 2, name: "Marina" }];
+  const now = [{ siteId: 1, personId: 1, date: "2026-12-07" }, { siteId: 2, personId: 3, date: "2026-12-07" }];
+
+  it("gives no problem for a person who is free", () => {
+    expect(placeProblems([2], 1, "2026-12-07", now, people, sites)).toEqual([]);
+    expect(placeProblems([1, 3], 1, "2026-12-10", now, people, sites)).toEqual([]);
+  });
+  it("names the site of a person who is on a site on that day", () => {
+    expect(placeProblems([3], 1, "2026-12-07", now, people, sites)).toEqual([{ text: "Josh is already on Marina on Mon 7.", here: false }]);
+    expect(placeProblems([1], 1, "2026-12-07", now, people, sites)).toEqual([{ text: "Mike is already on this site on Mon 7.", here: true }]);
+  });
+  it("gives a problem for a person on leave, and one sentence for each person", () => {
+    expect(placeProblems([2], 1, "2026-12-08", now, people, sites)).toEqual([{ text: "Tane is on leave on Tue 8.", here: false }]);
+    expect(placeProblems([1, 2, 3], 2, "2026-12-07", now, people, sites).map((p) => p.text)).toEqual(["Mike is already on Dock St on Mon 7.", "Josh is already on this site on Mon 7."]);
   });
 });
 

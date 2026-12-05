@@ -15,7 +15,7 @@ export function SiteForm({ site, editId, week }: { site: SiteInput; editId: numb
   const v = state?.values ?? site;
   const editing = editId > 0;
   return (
-    <form className="card" action={save}>
+    <form className="card split-form" action={save}>
       {editing && <input type="hidden" name="id" value={editId} />}
       {week && <input type="hidden" name="week" value={week} />}
       <div>

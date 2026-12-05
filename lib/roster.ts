@@ -141,6 +141,26 @@ export function clashText(assignments: Assignment[], people: Who[], sites: { id:
   return lines.slice(0, max).join(" ") + (lines.length > max ? ` And ${lines.length - max} more.` : "");
 }
 
+/** A reason that a person cannot go on a site on a day. `here` is true if the person is on that site already. */
+export type PlaceProblem = { text: string; here: boolean };
+
+/**
+ * The week board uses this before it puts people on a site and day. It gives one sentence for each person who is on leave
+ * or is on a site on that day. It gives [] if all the people can go.
+ */
+export function placeProblems(personIds: number[], siteId: number, date: string, assignments: Assignment[], people: Who[], sites: { id: number; name: string }[]): PlaceProblem[] {
+  const siteOf = namesById(sites);
+  return personIds.flatMap((id): PlaceProblem[] => {
+    const person = people.find((p) => p.id === id);
+    if (!person) return [];
+    if (isOnLeave(person, date)) return [{ text: `${person.name} is on leave on ${dayLabel(date)}.`, here: false }];
+    const on = assignments.filter((a) => a.personId === id && a.date === date).map((a) => a.siteId);
+    if (on.length === 0) return [];
+    const here = on.includes(siteId);
+    return [{ text: `${person.name} is already on ${here ? "this site" : on.map((s) => siteOf.get(s)).join(" and ")} on ${dayLabel(date)}.`, here }];
+  });
+}
+
 /** The key used to compare a week with the week that was last sent. */
 export const assignmentKey = (a: Assignment) => `${a.siteId}|${a.personId}|${a.date}`;
 

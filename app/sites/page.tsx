@@ -1,5 +1,5 @@
 import { Link } from "../link";
-import { isIsoDate, nextWorkDay, todayIso, WORK_TYPES } from "@/lib/roster";
+import { isIsoDate, longLabel, nextWorkDay, todayIso, WORK_TYPES } from "@/lib/roster";
 import { store, type SiteInput } from "@/lib/store";
 import { restoreSite } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -16,17 +16,22 @@ function Sites({ editId, week }: { editId: number; week: string }) {
   const fresh: SiteInput = { name: "", address: "", work: WORK_TYPES[0], firstDay: nextWorkDay(todayIso(), s.workDays()), days: 5, startTime: "7:00 am", shift: "day", note: "" };
   return (
     <main className="page">
-      <div className="card-row" style={{ flexDirection: "column", alignItems: "center" }}>
+      <div className="split">
         <SiteForm key={editing?.id ?? "new"} site={editing ?? fresh} editId={editing?.id ?? 0} week={week} />
-        <section className="card">
+        <section className="card split-list">
           <h2>Sites</h2>
-          {sites.length === 0 ? <div className="muted">No sites yet. Add the first site above.</div> : (
+          {sites.length === 0 ? <div className="muted">No sites yet. Add the first site with the form.</div> : (
             <div>
               {sites.map((s) => (
-                <div key={s.id} className="list-row">
+                <div key={s.id} className={`list-row${s.id === editing?.id ? " editing" : ""}`}>
                   <div className="grow">
                     <div className="name">{s.name}</div>
                     <div className="detail">{[s.work, s.startTime, s.address].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  {/* A wide screen has room for the dates. */}
+                  <div className="facts">
+                    {s.firstDay && <div>From {longLabel(s.firstDay)}</div>}
+                    {s.days > 0 && <div>{s.days} {s.days === 1 ? "day" : "days"} planned</div>}
                   </div>
                   <Link className="btn small" href={`/sites?edit=${s.id}${week && `&week=${week}`}`} aria-label={`Edit ${s.name}`}>Edit</Link>
                 </div>

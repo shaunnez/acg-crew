@@ -81,13 +81,12 @@ export function PeopleList({ people, removed, leaders, today }: { people: Person
   const shown = showAll ? people : people.slice(0, FIRST);
 
   return (
-    <section className="card">
-      <div>
-        <h1>People</h1>
-        <div className="sub">A name and a mobile number. That is all.</div>
-      </div>
-
-      <div className="panel">
+    <div className="split">
+      <section className="card split-form">
+        <div>
+          <h1>Add a person</h1>
+          <div className="sub">A name and a mobile number. That is all.</div>
+        </div>
         <form action={add} className="stack">
           <div className="cols-2">
             <div className="field"><label htmlFor="p-name">Name</label><input id="p-name" name="name" className="input" placeholder="First name" defaultValue={typed(added, "name")} autoComplete="off" required /></div>
@@ -107,42 +106,44 @@ export function PeopleList({ people, removed, leaders, today }: { people: Person
             <SubmitButton>Add these names</SubmitButton>
           </form>
         )}
-      </div>
+      </section>
 
-      <div className="label">On the team</div>
-      <div>
-        {people.length === 0 && <div className="list-row muted">No people yet. Add the first person above.</div>}
-        {shown.map((p) => {
-          const onLeave = p.leaveUntil >= today;
-          return (
-            <div key={p.id}>
-              <div className="list-row">
-                <div className="grow">
-                  <div className="name">{p.name}</div>
-                  {onLeave ? <div className="detail warn">On leave {p.leaveFrom > today ? `from ${longLabel(p.leaveFrom)} ` : ""}to {longLabel(p.leaveUntil)}</div>
-                    : !p.mobile ? <div className="detail warn">No mobile number. Messages cannot reach {p.name}.</div>
-                    : <div className="detail">{p.mobile}{leaders.includes(p.id) ? " · Leading hand" : ""}</div>}
+      <section className="card split-list">
+        <h2>People on the team · {people.length}</h2>
+        <div>
+          {people.length === 0 && <div className="list-row muted">No people yet. Add the first person with the form.</div>}
+          {shown.map((p) => {
+            const onLeave = p.leaveUntil >= today;
+            return (
+              <div key={p.id}>
+                <div className="list-row">
+                  <div className="grow">
+                    <div className="name">{p.name}</div>
+                    {onLeave ? <div className="detail warn">On leave {p.leaveFrom > today ? `from ${longLabel(p.leaveFrom)} ` : ""}to {longLabel(p.leaveUntil)}</div>
+                      : !p.mobile ? <div className="detail warn">No mobile number. Messages cannot reach {p.name}.</div>
+                      : <div className="detail">{p.mobile}{leaders.includes(p.id) ? " · Leading hand" : ""}</div>}
+                  </div>
+                  {!p.mobile && !onLeave ? (
+                    <button className="btn dark small" onClick={() => setOpenId(p.id)}>Add mobile</button>
+                  ) : (
+                    <>
+                      <button className="btn small" onClick={() => setOpenId(p.id)}>{onLeave ? "Change leave" : "Add leave"}</button>
+                      <button className="btn small" aria-label={`Edit ${p.name}`} onClick={() => setOpenId(p.id)}>Edit</button>
+                    </>
+                  )}
                 </div>
-                {!p.mobile && !onLeave ? (
-                  <button className="btn dark small" onClick={() => setOpenId(p.id)}>Add mobile</button>
-                ) : (
-                  <>
-                    <button className="btn small" onClick={() => setOpenId(p.id)}>{onLeave ? "Change leave" : "Add leave"}</button>
-                    <button className="btn small" aria-label={`Edit ${p.name}`} onClick={() => setOpenId(p.id)}>Edit</button>
-                  </>
-                )}
+                {openId === p.id && <EditPerson person={p} onClose={() => setOpenId(0)} />}
               </div>
-              {openId === p.id && <EditPerson person={p} onClose={() => setOpenId(0)} />}
-            </div>
-          );
-        })}
-      </div>
-      {people.length > FIRST && (
-        <button className="btn mid push" style={{ fontWeight: 700 }} onClick={() => setShowAll(!showAll)}>
-          {showAll ? `Show the first ${FIRST} people` : `Show all ${people.length} people`}
-        </button>
-      )}
-      {removed.length > 0 && <RemovedPeople removed={removed} />}
-    </section>
+            );
+          })}
+        </div>
+        {people.length > FIRST && (
+          <button className="btn mid push" style={{ fontWeight: 700 }} onClick={() => setShowAll(!showAll)}>
+            {showAll ? `Show the first ${FIRST} people` : `Show all ${people.length} people`}
+          </button>
+        )}
+        {removed.length > 0 && <RemovedPeople removed={removed} />}
+      </section>
+    </div>
   );
 }

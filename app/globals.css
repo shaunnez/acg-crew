@@ -43,10 +43,23 @@ button:disabled { cursor: default; opacity: 0.6; }
 .btn.mid { height: 48px; font-size: 15px; }
 
 /* Office shell */
-.bar { background: var(--blue); color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.bar { background: var(--blue); color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
 .bar .brand { margin: 0; font-family: var(--font-grotesk), sans-serif; font-weight: 700; font-size: 22px; }
-.bar-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.bar-left { gap: 20px; }
+.bar-group { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+/* The buttons stay at the right side, also when they go to a second row. */
+.bar-group:not(.bar-left) { margin-left: auto; justify-content: flex-end; }
+.bar-left { gap: 24px; }
+/* The question of "Copy last week" has a light background, so it is easy to read on the blue bar. */
+.bar .confirm { max-width: 420px; color: var(--ink); }
+/* A narrow window: less space, so the bar stays on one row. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .bar { column-gap: 12px; }
+  .bar .brand { font-size: 19px; }
+  .bar-left { gap: 12px; }
+  .bar-group, .week-switch { gap: 6px; }
+  .week-switch span { padding: 0 2px; }
+  .bar .btn:not(.icon) { padding: 0 10px; }
+}
 .week-switch { display: flex; gap: 8px; align-items: center; }
 .week-switch span { font-weight: 600; padding: 0 8px; }
 .tabs { background: #fff; border-bottom: 1px solid var(--line); padding: 0 24px; display: flex; flex-wrap: wrap; gap: 4px; font-weight: 600; }
@@ -65,8 +78,10 @@ button:disabled { cursor: default; opacity: 0.6; }
 .strip.note { background: var(--ground); font-weight: 600; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .toolbar input { flex: 1 1 220px; max-width: 320px; min-width: 0; height: 44px; border-radius: 8px; border: 1px solid var(--edge); padding: 0 12px; font-size: 16px; background: #fff; }
-.grid-scroll { overflow-x: auto; }
-.grid { min-width: 960px; display: flex; flex-direction: column; gap: 8px; }
+/* The board is at the left. The crews and the people are in a panel at the right, which stays in view. */
+.board-cols { display: flex; gap: 16px; align-items: flex-start; }
+.grid-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.grid { min-width: 760px; display: flex; flex-direction: column; gap: 8px; }
 /* `--days` is the number of work days that the grid shows. The page sets it. */
 .grid-row { display: grid; grid-template-columns: 190px repeat(var(--days), minmax(0, 1fr)); gap: 8px; font-weight: 600; font-size: 13px; }
 .grid-row.sites { min-height: 104px; }
@@ -76,17 +91,19 @@ button:disabled { cursor: default; opacity: 0.6; }
 .grid-row > :first-child, .plan-row > :first-child { position: sticky; left: 0; z-index: 1; }
 .grid-head .corner { background: var(--ground); align-self: stretch; display: flex; align-items: flex-end; }
 .plan-row > :first-child { background: #fff; }
-.day-head { min-height: 44px; text-align: left; border: 0; background: #fff; border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: 13px; }
-.day-head.active { background: var(--blue); color: #fff; }
+.day-head { min-height: 44px; display: flex; align-items: center; background: #fff; border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: 13px; }
 .site-head { background: #fff; border-radius: 8px; padding: 10px; }
 .site-head .name { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 700; }
 .site-head .name a { color: inherit; padding: 6px 0; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
 .site-head .job { color: var(--muted); font-weight: 500; margin-top: 4px; }
 .dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
-.cell { border-radius: 8px; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+.cell { border-radius: 8px; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; align-items: center; }
 .cell.empty { border: 1px dashed #a8a49c; }
-/* The cell that gets the crew or the person, while the user drags it. */
-.cell.over { outline: 3px solid var(--blue); outline-offset: -3px; }
+/* While the user moves a crew or a person: a cell that can get them has a blue line. A cell that cannot get them goes red below the pointer. */
+.cell.good { outline: 2px dashed var(--blue-line); outline-offset: -2px; }
+.cell.good:is(.over, :hover) { outline: 3px solid var(--blue); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(42, 111, 145, 0.14); }
+.cell.bad { cursor: not-allowed; }
+.cell.bad:is(.over, :hover) { outline: 3px solid var(--danger); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(154, 52, 18, 0.16); }
 .chip { background: #fff; border: 1px solid #c9c6bf; border-radius: 6px; padding: 3px 9px; font-weight: 600; font-size: 13px; }
 .chip.hit { background: var(--blue); border-color: var(--blue); color: #fff; }
 .chip.dim { background: none; border-color: transparent; color: var(--muted); font-weight: 500; }
@@ -96,7 +113,6 @@ button:disabled { cursor: default; opacity: 0.6; }
 .chip.leave { background: var(--ground); border: 1px dashed var(--muted); color: var(--muted); }
 .chip.chosen { outline: 2px solid var(--ink); }
 button.chip { cursor: pointer; }
-.tray button.chip { cursor: grab; }
 .put.off { background: #fff; border: 1px solid var(--danger); color: var(--danger); }
 .put { height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--blue); color: #fff; font-weight: 700; font-size: 13px; }
 .tray { background: #fff; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }
@@ -104,13 +120,51 @@ button.chip { cursor: pointer; }
 .tray .hint { color: var(--muted); font-weight: 500; }
 .pick { min-height: 44px; padding: 0 12px; border-radius: 8px; background: var(--blue-tint); border: 1px solid var(--blue-line); color: var(--ink); font-weight: 600; font-size: 13px; cursor: grab; }
 .pick.on { background: var(--blue); border-color: var(--blue); color: #fff; }
-.new-crew { flex-basis: 100%; border-top: 1px solid var(--line-soft); padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.new-crew { border-top: 1px solid var(--line-soft); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.side { flex: 0 0 272px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; background: #fff; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-weight: 600; font-size: 13px; }
+.side-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.side-tabs button { height: 44px; border-radius: 8px; border: 1px solid var(--edge); background: #fff; font-weight: 600; }
+.side-tabs button.active { border-color: var(--blue); background: var(--blue); color: #fff; font-weight: 700; }
+.side-list { display: flex; flex-direction: column; gap: 6px; }
+.side .pick { padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.side .pick span { font-weight: 500; }
+.side-person { min-height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.side-person .chip { min-height: 32px; cursor: grab; }
+.side .title { font-weight: 700; }
+.side .hint { color: var(--muted); font-weight: 500; }
+.side-person .hint { text-align: right; }
+/* A narrow window has no room at the side. The panel goes below the board. */
+@media (max-width: 1099px) {
+  .board-cols { flex-direction: column; align-items: stretch; }
+  .grid-scroll { flex: none; }
+  .side { flex: none; position: static; max-height: none; }
+  .side-list { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+  .new-crew { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+}
+/* A short message at the bottom of the screen. */
+.toast { position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); background: var(--ink); color: #fff; border-radius: 10px; padding: 6px 6px 6px 16px; display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(26, 28, 30, 0.3); }
+.toast.error { background: var(--danger); }
+.toast button { flex-shrink: 0; width: 44px; height: 44px; border: 0; background: none; color: #fff; font-size: 22px; }
 .check { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .check input { width: 20px; height: 20px; accent-color: var(--blue); }
 .busy { opacity: 0.6; }
 /* The page of a link loads. The line waits a moment, so a fast page shows no line. */
 .loading-line { position: fixed; z-index: 10; top: 0; left: 0; width: 100%; height: 4px; background: var(--amber); transform-origin: left; animation: loading-line 1.2s ease-in-out 0.2s infinite both; }
 @keyframes loading-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Sites and People on a wide screen: the list is at the left. The form stays in view at the right. */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 520px; grid-template-areas: "list form"; gap: 24px; align-items: start; }
+.split .card { width: auto; }
+.split-form { grid-area: form; position: sticky; top: 12px; }
+.split-list { grid-area: list; }
+.list-row.editing { background: var(--blue-tint); border-radius: 8px; padding-inline: 10px; margin-inline: -10px; }
+.list-row .facts { flex: 0 0 150px; color: var(--muted); font-size: 13px; }
+/* A narrow window and a phone: the form is first, then the list. */
+@media (max-width: 1099px) {
+  .split { grid-template-columns: minmax(0, 520px); grid-template-areas: "form" "list"; justify-content: center; }
+  .split-form { position: static; }
+  .list-row .facts { display: none; }
+}
 
 /* Cards for the setup pages */
 .card-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; }
@@ -274,7 +328,7 @@ textarea.input { height: 120px; padding: 12px; }
 .phone-head .back { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 600; }
 .chat-day { align-self: center; background: var(--line); border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
 
-.desktop-only { display: block; }
+/* `.desktop-only` sets no display on a wide screen, so the blue bar keeps its own layout. */
 .phone-only { display: none; }
 @media (max-width: 767px) {
   .desktop-only { display: none; }
