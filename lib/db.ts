@@ -1,0 +1,87 @@
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { randomBytes } from "node:crypto";
+import { addDays, mondayOf, todayIso } from "./roster";
+
+export const newToken = () => randomBytes(16).toString("hex");
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS sites (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', work TEXT NOT NULL DEFAULT '',
+  first_day TEXT NOT NULL DEFAULT '', days INTEGER NOT NULL DEFAULT 1, start_time TEXT NOT NULL DEFAULT '7:00 am',
+  shift TEXT NOT NULL DEFAULT 'day', note TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 0,
+  bring TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '',
+  archived INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS people (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL DEFAULT '', leave_until TEXT NOT NULL DEFAULT '',
+  archived INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS crews (id INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS crew_members (
+  crew_id INTEGER NOT NULL, person_id INTEGER NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (crew_id, person_id));
+CREATE TABLE IF NOT EXISTS assignments (
+  site_id INTEGER NOT NULL, person_id INTEGER NOT NULL, date TEXT NOT NULL, PRIMARY KEY (site_id, person_id, date));
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS devices (
+  id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, label TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY, channel TEXT NOT NULL, sent_at TEXT NOT NULL, body TEXT NOT NULL,
+  image TEXT NOT NULL DEFAULT '', week TEXT NOT NULL DEFAULT '', snapshot TEXT NOT NULL DEFAULT '');
+`;
+
+/** Fake data for local use. No real people and no real numbers. */
+function seed(db: DatabaseSync) {
+  const names = ["Mike", "Tane", "Josh", "Aroha", "Nikau", "Sam", "Liam", "Priya", "Ben", "Dave"];
+  const week = mondayOf(todayIso());
+  const addPerson = db.prepare("INSERT INTO people (name, mobile, leave_until) VALUES (?, ?, ?)");
+  names.forEach((name, i) =>
+    addPerson.run(name, name === "Sam" ? "" : `021 555 01${String(i + 1).padStart(2, "0")}`, name === "Nikau" ? addDays(week, 8) : ""),
+  );
+  const id = (name: string) => names.indexOf(name) + 1;
+
+  const addSite = db.prepare(
+    "INSERT INTO sites (name, address, work, first_day, days, start_time, shift, note, color, bring, contact) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+  addSite.run("Dock St warehouse", "12 Dock St, Onehunga", "Grinding", week, 10, "7:00 am", "day", "Park at the rear gate.", 0, "Knee pads", "Ask for Pat");
+  addSite.run("Marina apartments", "4 Marina Rise, Westhaven", "Polishing", week, 12, "7:30 am", "day", "Level 2. Use the goods lift.", 1, "Ear muffs", "Ask for Mere");
+  addSite.run("Hill Rd school hall", "88 Hill Rd, Manurewa", "Floor prep", addDays(week, 2), 5, "6:30 am", "day", "Sign in at the school office.", 2, "Dust masks", "Ask for Lee");
+  addSite.run("Kings Rd showroom", "210 Kings Rd, Mt Roskill", "Polishing", week, 12, "7:00 am", "day", "Use the side door.", 3, "Knee pads", "Ask for Sina");
+
+  const crews: string[][] = [["Mike", "Tane", "Josh"], ["Aroha", "Sam"], ["Liam", "Priya"]];
+  crews.forEach((members, c) => {
+    db.prepare("INSERT INTO crews (id) VALUES (?)").run(c + 1);
+    members.forEach((m, pos) => db.prepare("INSERT INTO crew_members VALUES (?, ?, ?)").run(c + 1, id(m), pos));
+  });
+
+  // One row for each site. One list of names for each day, Monday to Saturday.
+  const plan: string[][][] = [
+    [["Mike", "Tane", "Josh"], ["Mike", "Tane", "Josh"], ["Mike", "Tane"], ["Mike", "Tane"], ["Mike", "Tane"], []],
+    [["Aroha", "Sam"], ["Aroha", "Sam"], ["Aroha", "Sam", "Josh"], ["Aroha", "Sam", "Josh"], ["Aroha", "Sam", "Tane"], ["Aroha", "Sam"]],
+    [[], [], ["Liam", "Priya"], ["Liam", "Priya"], ["Liam", "Priya", "Josh"], []],
+    [["Liam", "Priya", "Ben"], ["Liam", "Priya", "Ben"], ["Ben", "Dave"], ["Ben", "Dave"], ["Ben", "Dave"], ["Ben"]],
+  ];
+  const assign = db.prepare("INSERT INTO assignments VALUES (?, ?, ?)");
+  for (const start of [week, addDays(week, 7)]) {
+    plan.forEach((row, site) => row.forEach((people, day) => people.forEach((p) => assign.run(site + 1, id(p), addDays(start, day)))));
+  }
+}
+
+export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(SCHEMA);
+  const setToken = db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)");
+  setToken.run("crew_token", newToken());
+  setToken.run("office_token", newToken());
+  const empty = (db.prepare("SELECT COUNT(*) AS n FROM people").get() as { n: number }).n === 0;
+  if (options.seed && empty) seed(db);
+  return db;
+}
+
+// One connection for the process. `globalThis` keeps it across hot reloads in development.
+const holder = globalThis as { rosterDb?: DatabaseSync };
+
+export function getDb(): DatabaseSync {
+  holder.rosterDb ??= openDb(process.env.ROSTER_DB ?? "data/roster.db", { seed: process.env.ROSTER_SEED !== "0" });
+  return holder.rosterDb;
+}
