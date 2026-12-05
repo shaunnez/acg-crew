@@ -1,6 +1,6 @@
 "use client"; // An error page must be a client component.
 
-import Link from "next/link";
+import { Link } from "./link";
 import { useEffect } from "react";
 
 /** Shows when a page or an action fails. In production, Next.js hides the message of the error. */

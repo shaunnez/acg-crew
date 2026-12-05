@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "../../link";
 import { useSyncExternalStore } from "react";
-import { addDays, changesSince, dayLabel, dayName, isOnLeave, longLabel, mapLink, SITE_COLORS, type Assignment } from "@/lib/roster";
+import { addDays, changesSince, dayLabel, dayName, isOnLeave, longLabel, mapLink, namesById, SITE_COLORS, type Assignment } from "@/lib/roster";
 import type { CrewWeek } from "@/lib/store";
 
 // The phone remembers the picked name and "Got it". The server gets nothing from this page.
@@ -39,7 +39,7 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
   const [me, setMe] = useStored("acg_name");
   const [got, setGot] = useStored("acg_got_it");
 
-  const nameOf = new Map(week.people.map((p) => [p.id, p.name]));
+  const nameOf = namesById(week.people);
   const siteOf = new Map(week.sites.map((s) => [s.id, s]));
   const crewOn = (siteId: number, date: string, not = 0) => week.assignments.filter((a) => a.siteId === siteId && a.date === date && a.personId !== not);
   const namesOn = (siteId: number, date: string, not = 0) => crewOn(siteId, date, not).map((a) => nameOf.get(a.personId));

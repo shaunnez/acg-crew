@@ -242,6 +242,18 @@ describe("planner", () => {
   });
 });
 
+describe("days on site", () => {
+  it("counts the days with people to today and after it, and each person on each day", () => {
+    s.assign(siteA, p1, MON);
+    s.assign(siteA, p2, MON);
+    s.assign(siteA, p1, TUE);
+    s.assign(siteA, p1, "2026-12-14");
+    s.assign(siteB, p3, TUE);
+    s.archivePerson(p3);
+    expect(s.siteDays(MON)).toEqual([{ siteId: siteA, done: 1, ahead: 2, personDays: 4 }]);
+  });
+});
+
 describe("automatic messages", () => {
   const bodies = (personId: number) => s.chat(personId).map((m) => m.body);
   const status = (personId: number) => s.notices(MON).find((n) => n.personId === personId)?.status;

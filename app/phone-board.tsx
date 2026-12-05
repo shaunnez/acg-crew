@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "./link";
 import { useState, useTransition } from "react";
-import { addDays, isOnLeave, longLabel, mondayOf, type Who } from "@/lib/roster";
+import { addDays, isOnLeave, longLabel, mondayOf, namesById, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
 import { saveSiteDay } from "./actions";
 import type { BoardData } from "./board";
@@ -113,7 +113,7 @@ export function PhoneBoard({ days, initialDay: day, sites, people, crews, assign
   /** The changes that are not saved, for each site id. The page makes a new board for each day, so a change of day drops them. */
   const [drafts, setDrafts] = useState<Record<number, Draft | undefined>>({});
 
-  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const nameOf = namesById(people);
   const crewOn = (id: number) => assignments.filter((a) => a.date === day && a.siteId === id).map((a) => a.personId);
   const namesOn = (id: number) => crewOn(id).map((personId) => nameOf.get(personId));
   // A site shows from its first day, or when it has people on this day.

@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { store } from "./store";
+import { store, type Store } from "./store";
 
 const OFFICE_COOKIE = "acg_office";
 
@@ -13,9 +13,13 @@ export async function isOffice(): Promise<boolean> {
   return store().canWrite(token);
 }
 
-/** Every action that changes data calls this first. The crew link has no office cookie, so it cannot write. */
-export async function requireOffice(): Promise<void> {
+/**
+ * The data, for an action that changes it. This is the only way that `app/actions.ts` gets the data.
+ * The crew link has no office cookie, so it gets an error and cannot write.
+ */
+export async function officeStore(): Promise<Store> {
   if (!(await isOffice())) throw new Error("Open the office link on this device to change the roster.");
+  return store();
 }
 
 /** "Mac · Chrome", from the User-Agent header. Only a label for the device list. */

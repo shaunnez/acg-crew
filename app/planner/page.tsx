@@ -1,6 +1,6 @@
-import Link from "next/link";
+import { Link } from "../link";
 import { SEND_TIME } from "@/lib/auto";
-import { addDays, currentWeek, dateLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, todayIso, weekDays } from "@/lib/roster";
+import { addDays, currentWeek, dateLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { addJob, sendJobs, setLeave } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -24,7 +24,7 @@ function AutoMessages() {
   // The newest day that has messages. If that day is over, the next day with a roster.
   const date = s.lastNoticeDay() >= today ? s.lastNoticeDay() : nextWorkDay(today);
   const notices = new Map(s.notices(date).map((n) => [n.personId, n]));
-  const siteOf = new Map(s.sites().map((x) => [x.id, x.name]));
+  const siteOf = namesById(s.sites());
   const onDay = s.assignments(mondayOf(date)).filter((a) => a.date === date);
   const rows = s.people().flatMap((p) => {
     const where = onDay.filter((a) => a.personId === p.id).map((a) => shortName(siteOf.get(a.siteId) ?? ""));

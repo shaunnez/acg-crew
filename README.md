@@ -33,6 +33,7 @@ If the app says that the database is from a different version, do the same.
 | --- | --- |
 | Week by site (phone: assign crew) | `/` |
 | Two weeks by person, with the automatic job messages | `/planner` |
+| Days on site: planned days and days with a crew | `/days` |
 | Sites | `/sites` |
 | People | `/people` |
 | Send to WhatsApp group (mock) | `/send` |
@@ -72,4 +73,4 @@ This runs the type check, the lint, and the unit tests. `npm run build` makes a 
 - `lib/store.ts` and `lib/db.ts`: the database code. Only these 2 files use `node:sqlite`, which is an experimental part of Node.
 - `lib/auth.ts`: the office cookie.
 - `lib/auto.ts`: the clock for the automatic job messages.
-- `app/actions.ts`: the actions that change data. Each one checks the office cookie first. `lib/actions.test.ts` proves this for each action.
+- `app/actions.ts`: the actions that change data. Each one gets the data from `officeStore` in `lib/auth.ts`, which checks the office cookie. `lib/actions.test.ts` proves this for each action.

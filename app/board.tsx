@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "./link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
-import { clashText, dayLabel, findClashes, isOnLeave, longLabel, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
+import { clashText, dayLabel, findClashes, isOnLeave, longLabel, namesById, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
 import type { Crew, Site } from "@/lib/store";
 import { addCrew, placeCrew, setPersonDays, takeOff } from "./actions";
 
@@ -38,7 +38,7 @@ export function Board({ days, initialDay, sites, people, crews, assignments, not
   const [over, setOver] = useState("");
   const [busy, startTransition] = useTransition();
 
-  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const nameOf = namesById(people);
   const crewLabel = (c: Crew) => `${nameOf.get(c.memberIds[0])}'s crew`;
   const q = query.trim().toLowerCase();
   const hits = (personId: number) => q !== "" && (nameOf.get(personId) ?? "").toLowerCase().includes(q);

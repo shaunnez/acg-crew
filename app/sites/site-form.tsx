@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "../link";
 import { useActionState } from "react";
 import { WORK_TYPES } from "@/lib/roster";
 import type { SiteInput } from "@/lib/store";

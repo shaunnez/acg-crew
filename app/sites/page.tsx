@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "../link";
 import { isIsoDate, nextWorkDay, todayIso, WORK_TYPES } from "@/lib/roster";
 import { store, type SiteInput } from "@/lib/store";
 import { restoreSite } from "../actions";

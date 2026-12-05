@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "../link";
 import { isOffice } from "@/lib/auth";
 import { store } from "@/lib/store";
 import { NoAccess } from "../office-shell";

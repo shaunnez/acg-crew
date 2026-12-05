@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Link } from "../link";
 import { origin } from "@/lib/auth";
-import { changesSince, clashText, currentWeek, dayLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, type Change } from "@/lib/roster";
+import { changesSince, clashText, currentWeek, dayLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, weekMessage, type Change } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { sendWeek } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -15,14 +15,13 @@ async function Send({ board, day }: { board: string; day?: string }) {
   const week = day ? mondayOf(day) : board;
   const crew = s.tokens().crew;
   const picture = `/api/week/${crew}?week=${week}${day ? `&day=${day}` : ""}`;
-  const what = day ? longLabel(day) : `the week of ${longLabel(week)}`;
 
   const people = s.who();
-  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const nameOf = namesById(people);
   const allSites = s.sites();
   const now = s.assignments(week);
   const days = day ? [day] : weekDays(week);
-  const siteOf = new Map(allSites.map((x) => [x.id, x.name]));
+  const siteOf = namesById(allSites);
   const sites = (ids: number[]) => ids.map((id) => siteOf.get(id)).join(" and ");
   const sent = s.lastSent(week);
   const changes = (sent ? changesSince(sent, now) : []).filter((c) => !day || c.date === day);
@@ -68,7 +67,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
               <div className="muted" style={{ fontSize: 12 }}>A picture of the full board, with all names.</div>
             </div>
             <div className="pre">
-              Roster for {what}.{"\n"}Tap for the latest version: <a href={`/c/${crew}?week=${week}`} style={{ fontWeight: 600, textDecoration: "none" }}>{await origin()}/c/{crew}?week={week}</a>
+              {weekMessage(week, day)}<a href={`/c/${crew}?week=${week}`} style={{ fontWeight: 600, textDecoration: "none" }}>{await origin()}/c/{crew}?week={week}</a>
             </div>
           </div>
           <div className="steps">

@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { getDb, newToken } from "./db";
-import { addDays, assignmentKey, changeMessage, jobMessage, mondayOf, shortName, SITE_COLORS, type Assignment, type JobSite, type Who } from "./roster";
+import { addDays, assignmentKey, changeMessage, HOW_TO_REPLY, jobMessage, mondayOf, namesById, shortName, SITE_COLORS, type Assignment, type JobSite, type Who } from "./roster";
 
 export type Site = {
   id: number; name: string; address: string; work: string; firstDay: string; days: number;
@@ -65,7 +65,7 @@ export function makeStore(db: DatabaseSync) {
   function jobsOn(date: string) {
     const onDay = store.assignments(mondayOf(date)).filter((a) => a.date === date);
     const people = store.people();
-    const nameOf = new Map(people.map((p) => [p.id, p.name]));
+    const nameOf = namesById(people);
     const sites = store.sites();
     return people.map((person) => ({
       person,
@@ -247,6 +247,17 @@ export function makeStore(db: DatabaseSync) {
         addDays(weekStart, -7), addDays(weekStart, -2),
       ).changes);
     },
+    /**
+     * For each site that has people: the number of days with people, to `today` (`done`) and after it (`ahead`).
+     * `personDays` counts each person on each day. The page "Days on site" uses this.
+     */
+    siteDays: (today: string) =>
+      all<{ siteId: number; done: number; ahead: number; personDays: number }>(
+        `SELECT a.site_id AS siteId, COUNT(DISTINCT CASE WHEN a.date <= ? THEN a.date END) AS done,
+         COUNT(DISTINCT CASE WHEN a.date > ? THEN a.date END) AS ahead, COUNT(*) AS personDays
+         FROM assignments a JOIN people p ON p.id = a.person_id AND p.archived = 0 GROUP BY a.site_id`,
+        today, today,
+      ),
     crewWeek(weekStart: string): CrewWeek {
       return {
         weekStart,
@@ -320,7 +331,7 @@ export function makeStore(db: DatabaseSync) {
     syncNotices(today: string) {
       const dates = all<{ date: string }>("SELECT DISTINCT date FROM notices WHERE date >= ?", today).map((r) => r.date);
       if (dates.length === 0) return;
-      const siteName = new Map(all<{ id: number; name: string }>("SELECT id, name FROM sites").map((x) => [x.id, x.name]));
+      const siteName = namesById(all<{ id: number; name: string }>("SELECT id, name FROM sites"));
       transaction(() => {
         for (const date of dates) {
           const told = new Map(store.notices(date).map((n) => [n.personId, n]));
@@ -342,7 +353,7 @@ export function makeStore(db: DatabaseSync) {
       transaction(() => {
         tell(personId, text, true);
         const answer = text.trim();
-        if (answer !== "1" && answer !== "2") return tell(personId, "Reply *1* to confirm. Reply *2* if you have a problem.");
+        if (answer !== "1" && answer !== "2") return tell(personId, HOW_TO_REPLY);
         const open = notices("person_id = ? AND date >= ? AND status = 'sent' AND site_ids != ''", personId, today)[0];
         if (!open) return tell(personId, "You have no job to confirm now.");
         run("UPDATE notices SET status = ? WHERE person_id = ? AND date = ?", answer === "1" ? "confirmed" : "problem", personId, open.date);

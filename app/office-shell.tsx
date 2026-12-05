@@ -1,18 +1,11 @@
-import Link from "next/link";
+import { Link } from "./link";
 import { isOffice } from "@/lib/auth";
 import { addDays, longLabel } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { copyLastWeek } from "./actions";
 import { ConfirmButton } from "./confirm-button";
 import { SubmitButton } from "./submit-button";
-
-const TABS = [
-  { key: "board", href: "/", label: "Week by site" },
-  { key: "planner", href: "/planner", label: "Two weeks by person" },
-  { key: "sites", href: "/sites", label: "Sites" },
-  { key: "people", href: "/people", label: "People" },
-  { key: "access", href: "/access", label: "Who can use it" },
-];
+import { Tabs, type Tab } from "./tabs";
 
 export function NoAccess() {
   return (
@@ -33,7 +26,7 @@ export function NoAccess() {
 /** Shows a page only on a device that opened the office link. It adds the blue bar and the tabs, so each page has a way to each other page. */
 export async function OfficeShell(props: {
   /** The tab to mark. "Send to WhatsApp group" is not a tab, so it does not set this. */
-  active?: "board" | "planner" | "sites" | "people" | "access";
+  active?: Tab;
   /** Set on the week board. Adds the week switch and the week buttons. */
   week?: string;
   /** The result of "Copy last week", from the address. A new result or a new week closes the question of the button. */
@@ -75,11 +68,7 @@ export async function OfficeShell(props: {
           )}
           {extra && <div className="bar-group">{extra}</div>}
         </header>
-        <nav className="tabs" aria-label="Pages">
-          {TABS.map((tab) => (
-            <Link key={tab.key} href={tab.href} className={tab.key === active ? "active" : undefined} aria-current={tab.key === active ? "page" : undefined}>{tab.label}</Link>
-          ))}
-        </nav>
+        <Tabs active={active} />
       </div>
       {children}
     </>

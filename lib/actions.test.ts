@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The actions read the office cookie from Next.js. The test gives them a cookie jar that it controls.
@@ -55,6 +56,9 @@ const dump = () =>
 beforeEach(() => jar.clear());
 
 describe("actions with no office cookie", () => {
+  it("gets the data only from officeStore, which checks the office cookie", () => {
+    expect(readFileSync("app/actions.ts", "utf8")).not.toMatch(/\bstore\(|getDb|node:sqlite/);
+  });
   it("has a call in this test for each action", () => {
     expect(Object.keys(CALLS).sort()).toEqual(Object.keys(actions).sort());
   });

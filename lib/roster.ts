@@ -5,6 +5,9 @@ export type Clash = { personId: number; date: string; siteIds: number[] };
 /** A person with no mobile number. It is safe to send this to a browser. An empty `leaveFrom` means that the leave started before now. */
 export type Who = { id: number; name: string; leaveFrom: string; leaveUntil: string };
 
+/** The name for each id, of people or of sites. */
+export const namesById = (items: { id: number; name: string }[]) => new Map(items.map((x) => [x.id, x.name]));
+
 /** True if the person is on leave on this date. */
 export const isOnLeave = (p: Pick<Who, "leaveFrom" | "leaveUntil">, date: string) => date >= p.leaveFrom && date <= p.leaveUntil;
 
@@ -116,8 +119,8 @@ export function findLeaveClashes(assignments: Assignment[], people: Who[]): Clas
 
 /** The sentences for the warning strip: the first `max` clashes, then the number of the others. It gives "" if the roster has no clash. */
 export function clashText(assignments: Assignment[], people: Who[], sites: { id: number; name: string }[], max = 2): string {
-  const nameOf = new Map(people.map((p) => [p.id, p.name]));
-  const siteOf = new Map(sites.map((s) => [s.id, s.name]));
+  const nameOf = namesById(people);
+  const siteOf = namesById(sites);
   const where = (c: Clash) => c.siteIds.map((id) => siteOf.get(id)).join(" and ");
   const lines = [
     ...findClashes(assignments).map((c) => `${nameOf.get(c.personId)} is on ${where(c)} on ${dayLabel(c.date)}.`),
@@ -185,7 +188,12 @@ export function workDays(first: string, count: number): string[] {
   return days;
 }
 
+/** The start of the group message for a send. The crew link comes after it. With `day`, the group gets only that day. */
+export const weekMessage = (week: string, day?: string) =>
+  `Roster for ${day ? longLabel(day) : `the week of ${longLabel(week)}`}.\nTap for the latest version: `;
+
 // ----- automatic messages. In WhatsApp, *word* shows as bold. -----
+export const HOW_TO_REPLY = "Reply *1* to confirm. Reply *2* if you have a problem.";
 export type JobSite = { name: string; address: string; startTime: string; work: string; note: string; withNames: string[] };
 
 export function jobMessage(name: string, date: string, sites: JobSite[]): string {
@@ -195,7 +203,7 @@ export function jobMessage(name: string, date: string, sites: JobSite[]): string
       s.withNames.length > 0 && `With: ${s.withNames.join(", ")}`, s.note && `Note: ${s.note}`, s.address && mapLink(s.address),
     ].filter(Boolean).join("\n"),
   );
-  return [`*${name}, your job for ${longLabel(date)}:*`, ...blocks, "Reply *1* to confirm. Reply *2* if you have a problem."].join("\n");
+  return [`*${name}, your job for ${longLabel(date)}:*`, ...blocks, HOW_TO_REPLY].join("\n");
 }
 
 /** `before` holds the names of the sites that the person was told before. */

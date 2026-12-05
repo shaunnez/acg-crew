@@ -107,6 +107,9 @@ button.chip { cursor: pointer; }
 .check { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .check input { width: 20px; height: 20px; accent-color: var(--blue); }
 .busy { opacity: 0.6; }
+/* The page of a link loads. The line waits a moment, so a fast page shows no line. */
+.loading-line { position: fixed; z-index: 10; top: 0; left: 0; width: 100%; height: 4px; background: var(--amber); transform-origin: left; animation: loading-line 1.2s ease-in-out 0.2s infinite both; }
+@keyframes loading-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* Cards for the setup pages */
 .card-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center; }
@@ -133,6 +136,11 @@ textarea.input { height: 120px; padding: 12px; }
 .list-row .name { font-weight: 700; }
 .list-row .detail { color: var(--muted); font-size: 13px; }
 .list-row .detail.warn { color: var(--warn-ink); font-weight: 600; }
+/* The page "Days on site": one block for each site. */
+.site-days { flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 0; }
+.meter { height: 10px; border-radius: 5px; background: var(--line-soft); display: flex; overflow: hidden; }
+.meter .done { background: var(--blue); }
+.meter .ahead { background: var(--blue-line); opacity: 0.5; }
 .btn.small { padding: 0 12px; }
 .badge { border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .badge.warn { background: var(--warn-bg); color: var(--warn-ink); }
@@ -276,6 +284,7 @@ textarea.input { height: 120px; padding: 12px; }
   /* On a phone, the tabs are one row that scrolls to the side. */
   .tabs { flex-wrap: nowrap; overflow-x: auto; padding-inline: 8px; }
   .tabs a { white-space: nowrap; padding: 0 12px; }
+  .site-days .name { min-height: 44px; display: inline-flex; align-items: center; }
   .bar { padding-inline: 16px; }
   .page { padding: 16px 12px; }
 }
