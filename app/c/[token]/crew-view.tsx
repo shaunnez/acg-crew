@@ -79,7 +79,7 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
           <h1>{longLabel(day)}</h1>
           {weekSwitch("btn ghost")}
         </header>
-        <div className="day-tabs">
+        <div className="day-tabs" style={{ "--days": days.length } as React.CSSProperties}>
           {days.map((d) => (
             <Link key={d} replace scroll={false} href={link(week.weekStart, "all", d)} className={d === day ? "active" : undefined} aria-current={d === day ? "true" : undefined}>
               <span>{twoLines(d)}</span>

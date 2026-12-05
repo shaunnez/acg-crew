@@ -27,7 +27,7 @@ export function Board({ days, initialDay, sites, people, crews, assignments, not
   const [mode, setMode] = useState<"names" | "crews">("names");
   /** The crew or the person that is picked: "c" or "p", then the id. "" if nothing is picked. */
   const [picked, setPicked] = useState("");
-  /** The selected day, 0 to 5. The number stays correct when the week changes. */
+  /** The index of the selected day in `days`. The number stays correct when the week changes. */
   const [dayAt, setDayAt] = useState(Math.max(0, days.indexOf(initialDay)));
   const day = days[dayAt];
   const [adding, setAdding] = useState(false);
@@ -123,7 +123,7 @@ export function Board({ days, initialDay, sites, people, crews, assignments, not
         <div className="tray"><span>No sites yet.</span><Link href={`/sites?week=${days[0]}`}>Add a site</Link></div>
       ) : (
         <div className="grid-scroll">
-          <div className="grid">
+          <div className="grid" style={{ "--days": days.length } as React.CSSProperties}>
             <div className="grid-row grid-head">
               <div className="corner">Site</div>
               {days.map((date, at) => (

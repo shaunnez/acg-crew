@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Link } from "../link";
 import { origin } from "@/lib/auth";
-import { changesSince, clashText, currentWeek, dayLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, weekMessage, type Change } from "@/lib/roster";
+import { changesSince, clashText, dayLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, weekMessage, type Change } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { sendWeek } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -20,7 +20,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
   const nameOf = namesById(people);
   const allSites = s.sites();
   const now = s.assignments(week);
-  const days = day ? [day] : weekDays(week);
+  const days = day ? [day] : weekDays(week, s.workDays());
   const siteOf = namesById(allSites);
   const sites = (ids: number[]) => ids.map((id) => siteOf.get(id)).join(" and ");
   const sent = s.lastSent(week);
@@ -101,11 +101,11 @@ async function Send({ board, day }: { board: string; day?: string }) {
 
 export default async function SendPage({ searchParams }: { searchParams: Promise<{ week?: string; only?: string }> }) {
   const { week, only } = await searchParams;
-  // "Tomorrow" is the next day with a roster. Sunday has no roster.
-  const day = only === "tomorrow" ? nextWorkDay(todayIso()) : undefined;
+  // "Tomorrow" is the next work day.
+  const day = only === "tomorrow" ? nextWorkDay(todayIso(), store().workDays()) : undefined;
   return (
     <OfficeShell>
-      <Send board={isIsoDate(week) ? mondayOf(week) : currentWeek()} day={day} />
+      <Send board={isIsoDate(week) ? mondayOf(week) : store().currentWeek()} day={day} />
     </OfficeShell>
   );
 }

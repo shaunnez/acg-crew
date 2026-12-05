@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays } from "./roster";
+import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS } from "./roster";
+
+/** Monday to Saturday. */
+const SIX = DEFAULT_WORK_DAYS;
+const ALL = [0, 1, 2, 3, 4, 5, 6];
+const MON_TO_FRI = [1, 2, 3, 4, 5];
 
 describe("dates", () => {
   it("finds the Monday of a week", () => {
@@ -12,16 +17,21 @@ describe("dates", () => {
     expect(todayIso(new Date("2026-12-07T18:00:00Z"))).toBe("2026-12-08");
     expect(hourOf(new Date("2026-12-07T18:00:00Z"))).toBe(7);
   });
-  it("shows the next week on Sunday", () => {
-    expect(currentWeek("2026-12-05")).toBe("2026-11-30"); // Saturday
-    expect(currentWeek("2026-12-06")).toBe("2026-12-07"); // Sunday
+  it("shows the next week when this week has no work day left", () => {
+    expect(currentWeek("2026-12-05", SIX)).toBe("2026-11-30"); // Saturday
+    expect(currentWeek("2026-12-06", SIX)).toBe("2026-12-07"); // Sunday
+    expect(currentWeek("2026-12-06", ALL)).toBe("2026-11-30"); // Sunday is a work day
+    expect(currentWeek("2026-12-05", MON_TO_FRI)).toBe("2026-12-07"); // Saturday is not a work day
   });
   it("refuses a date that does not exist", () => {
     expect(isIsoDate("2026-02-31")).toBe(false);
     expect(isIsoDate("2026-02-28")).toBe(true);
   });
-  it("gives Monday to Saturday", () => {
-    expect(weekDays("2026-12-07")).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"]);
+  it("gives the work days of a week", () => {
+    expect(weekDays("2026-12-07", SIX)).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"]);
+    expect(weekDays("2026-12-07", ALL)).toHaveLength(7);
+    expect(weekDays("2026-12-07", ALL)[6]).toBe("2026-12-13"); // Sunday is the last day of the week
+    expect(weekDays("2026-12-07", [0, 3])).toEqual(["2026-12-09", "2026-12-13"]);
   });
   it("adds days across a month end", () => {
     expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
@@ -80,25 +90,40 @@ describe("changes since the last send", () => {
     const now = [{ siteId: 1, personId: 1, date: "2026-12-07" }, { siteId: 2, personId: 2, date: "2026-12-07" }];
     expect(changesSince(sent, now)).toEqual([{ personId: 2, date: "2026-12-07", from: [1], to: [2] }]);
   });
-  it("skips Sunday for the next work day", () => {
-    expect(nextWorkDay("2026-12-05")).toBe("2026-12-07"); // Saturday
-    expect(nextWorkDay("2026-12-07")).toBe("2026-12-08");
+  it("skips the days that are not work days", () => {
+    expect(nextWorkDay("2026-12-05", SIX)).toBe("2026-12-07"); // Saturday
+    expect(nextWorkDay("2026-12-07", SIX)).toBe("2026-12-08");
+    expect(nextWorkDay("2026-12-05", ALL)).toBe("2026-12-06"); // Sunday is a work day
+    expect(nextWorkDay("2026-12-04", MON_TO_FRI)).toBe("2026-12-07"); // Friday
+    expect(previousWorkDay("2026-12-07", SIX)).toBe("2026-12-05");
+    expect(previousWorkDay("2026-12-07", MON_TO_FRI)).toBe("2026-12-04");
+    expect(previousWorkDay("2026-12-07", [3])).toBe("2026-12-02"); // one work day in the week
   });
 });
 
 describe("planner", () => {
-  const days = [...weekDays("2026-12-07"), ...weekDays("2026-12-14")];
+  const days = [...weekDays("2026-12-07", SIX), ...weekDays("2026-12-14", SIX)];
   const job = (siteId: number, date: string) => ({ siteId, personId: 1, date });
 
   it("joins the days on one site into one bar, and stops a bar at the end of the week", () => {
     const mine = [job(1, "2026-12-11"), job(1, "2026-12-12"), job(1, "2026-12-14"), job(2, "2026-12-15")];
     expect(personBars(days, mine, { leaveFrom: "", leaveUntil: "" })).toEqual([
-      { start: 0, span: 4, kind: "free", siteId: 0 },
-      { start: 4, span: 2, kind: "site", siteId: 1 },
-      { start: 6, span: 1, kind: "site", siteId: 1 },
-      { start: 7, span: 1, kind: "site", siteId: 2 },
-      { start: 8, span: 4, kind: "free", siteId: 0 },
+      { start: 0, span: 4, kind: "free", siteId: 0, onLeave: false },
+      { start: 4, span: 2, kind: "site", siteId: 1, onLeave: false },
+      { start: 6, span: 1, kind: "site", siteId: 1, onLeave: false },
+      { start: 7, span: 1, kind: "site", siteId: 2, onLeave: false },
+      { start: 8, span: 4, kind: "free", siteId: 0, onLeave: false },
     ]);
+  });
+  it("stops a bar at the end of a week of 7 days", () => {
+    const week = [...weekDays("2026-12-07", ALL), ...weekDays("2026-12-14", ALL)];
+    const bars = personBars(week, [job(1, "2026-12-12"), job(1, "2026-12-13"), job(1, "2026-12-14")], { leaveFrom: "", leaveUntil: "" });
+    expect(bars.map((b) => [b.start, b.span, b.kind])).toEqual([[0, 5, "free"], [5, 2, "site"], [7, 1, "site"], [8, 6, "free"]]);
+  });
+  it("marks a job on a day of leave", () => {
+    const mine = [job(1, "2026-12-07"), job(1, "2026-12-08"), job(1, "2026-12-09")];
+    const bars = personBars(days.slice(0, 4), mine, { leaveFrom: "2026-12-08", leaveUntil: "2026-12-10" });
+    expect(bars.map((b) => [b.span, b.kind, b.onLeave])).toEqual([[1, "site", false], [2, "site", true], [1, "leave", false]]);
   });
   it("shows leave, and a day with 2 sites", () => {
     const bars = personBars(days.slice(0, 4), [job(1, "2026-12-10"), job(2, "2026-12-10")], { leaveFrom: "2026-12-08", leaveUntil: "2026-12-09" });
@@ -110,9 +135,11 @@ describe("planner", () => {
     expect(shortName("Depot")).toBe("Depot");
     expect(shortName("Site A")).toBe("Site A");
   });
-  it("counts work days and skips Sunday", () => {
-    expect(workDays("2026-12-11", 3)).toEqual(["2026-12-11", "2026-12-12", "2026-12-14"]);
-    expect(workDays("2026-12-13", 1)).toEqual(["2026-12-14"]);
+  it("counts only work days", () => {
+    expect(workDays("2026-12-11", 3, SIX)).toEqual(["2026-12-11", "2026-12-12", "2026-12-14"]);
+    expect(workDays("2026-12-13", 1, SIX)).toEqual(["2026-12-14"]);
+    expect(workDays("2026-12-11", 3, ALL)).toEqual(["2026-12-11", "2026-12-12", "2026-12-13"]);
+    expect(workDays("2026-12-11", 2, MON_TO_FRI)).toEqual(["2026-12-11", "2026-12-14"]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { currentWeek, isIsoDate, mondayOf } from "@/lib/roster";
+import { isIsoDate, mondayOf } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { weekPicture } from "../../../week-picture";
 
@@ -9,5 +9,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   if (!s.canRead(token)) return new Response("This link does not work now. Ask the office for the new link.", { status: 404 });
   const query = new URL(request.url).searchParams;
   const asked = query.get("week");
-  return weekPicture(s.crewWeek(isIsoDate(asked) ? mondayOf(asked) : currentWeek()), query.get("day"));
+  return weekPicture(s.crewWeek(isIsoDate(asked) ? mondayOf(asked) : s.currentWeek()), query.get("day"));
 }

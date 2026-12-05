@@ -2,7 +2,7 @@
 
 import { Link } from "./link";
 import { useState, useTransition } from "react";
-import { addDays, isOnLeave, longLabel, mondayOf, namesById, type Who } from "@/lib/roster";
+import { isOnLeave, longLabel, mondayOf, namesById, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
 import { saveSiteDay } from "./actions";
 import type { BoardData } from "./board";
@@ -107,8 +107,8 @@ function Sheet({ site, day, people, crews, sites, assignments, draft, onDraft }:
   );
 }
 
-/** The design "Manager · Assign crew": one day, the sites, and the crew for the site that is picked. */
-export function PhoneBoard({ days, initialDay: day, sites, people, crews, assignments }: BoardData) {
+/** The design "Manager · Assign crew": one day, the sites, and the crew for the site that is picked. `dayBefore` and `dayAfter` are the work days next to this day. */
+export function PhoneBoard({ initialDay: day, sites, people, crews, assignments, dayBefore, dayAfter }: BoardData & { dayBefore: string; dayAfter: string }) {
   const [siteId, setSiteId] = useState(0);
   /** The changes that are not saved, for each site id. The page makes a new board for each day, so a change of day drops them. */
   const [drafts, setDrafts] = useState<Record<number, Draft | undefined>>({});
@@ -120,17 +120,16 @@ export function PhoneBoard({ days, initialDay: day, sites, people, crews, assign
   const shown = sites.filter((s) => s.firstDay <= day || crewOn(s.id).length > 0);
   const site = shown.find((s) => s.id === siteId) ?? shown[0];
   const unsaved = (s: Site) => withDraft(s, crewOn(s.id), people, drafts[s.id]).changed;
-  const at = days.indexOf(day);
   // Each day is a link, so the Back button of the browser goes to the day before and a reload keeps the day.
   const link = (to: string) => `/?week=${mondayOf(to)}&day=${to}`;
 
   return (
     <main className="phone fixed">
       <div className="day-switch">
-        {/* The day before Monday is Saturday. The day after Saturday is Monday. */}
-        <Link className="btn icon" aria-label="Previous day" href={link(at > 0 ? days[at - 1] : addDays(day, -2))}>&lsaquo;</Link>
+        {/* The arrows skip the days that are not work days. */}
+        <Link className="btn icon" aria-label="Previous day" href={link(dayBefore)}>&lsaquo;</Link>
         <h1>{longLabel(day)}</h1>
-        <Link className="btn icon" aria-label="Next day" href={link(at < days.length - 1 ? days[at + 1] : addDays(day, 2))}>&rsaquo;</Link>
+        <Link className="btn icon" aria-label="Next day" href={link(dayAfter)}>&rsaquo;</Link>
       </div>
       {/* A link to a different day or page drops the changes that are not saved. So this row shows the sign in place of the link. */}
       {shown.some(unsaved)

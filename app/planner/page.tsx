@@ -1,6 +1,6 @@
 import { Link } from "../link";
 import { SEND_TIME } from "@/lib/auto";
-import { addDays, currentWeek, dateLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, todayIso, weekDays } from "@/lib/roster";
+import { addDays, dateLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { addJob, sendJobs, setLeave } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -22,7 +22,7 @@ function AutoMessages() {
   const s = store();
   const today = todayIso();
   // The newest day that has messages. If that day is over, the next day with a roster.
-  const date = s.lastNoticeDay() >= today ? s.lastNoticeDay() : nextWorkDay(today);
+  const date = s.lastNoticeDay() >= today ? s.lastNoticeDay() : nextWorkDay(today, s.workDays());
   const notices = new Map(s.notices(date).map((n) => [n.personId, n]));
   const siteOf = namesById(s.sites());
   const onDay = s.assignments(mondayOf(date)).filter((a) => a.date === date);
@@ -61,10 +61,13 @@ function AutoMessages() {
   );
 }
 
+/** The work days of 2 weeks, from the Monday `week`. */
+const twoWeeks = (week: string) => [week, addDays(week, 7)].flatMap((monday) => weekDays(monday, store().workDays()));
+
 /** `kept` holds the values of the leave form that had an error, so the user does not type them again. */
 function Planner({ week, add, error, kept }: { week: string; add?: string; error?: string; kept: { person?: string; from?: string; until?: string } }) {
   const s = store();
-  const days = [...weekDays(week), ...weekDays(addDays(week, 7))];
+  const days = twoWeeks(week);
   const people = s.who();
   const sites = s.sites().map(({ id, name, color }) => ({ id, name, color }));
   const back = `/planner?week=${week}`;
@@ -93,10 +96,10 @@ function Planner({ week, add, error, kept }: { week: string; add?: string; error
               </div>
               <div className="field">
                 <label htmlFor="plan-days">Number of days</label>
-                <input id="plan-days" name="days" type="number" inputMode="numeric" min={1} max={12} defaultValue={1} className="input" required />
+                <input id="plan-days" name="days" type="number" inputMode="numeric" min={1} max={14} defaultValue={1} className="input" required />
               </div>
             </div>
-            <div className="muted small">The person leaves all other sites on these days. Sunday is not a work day.</div>
+            <div className="muted small">The person leaves all other sites on these days. The count has only work days.</div>
             <div className="cols-2"><Link className="btn" href={back}>Cancel</Link><SubmitButton>Save job</SubmitButton></div>
           </form>
         )}
@@ -129,7 +132,8 @@ function Planner({ week, add, error, kept }: { week: string; add?: string; error
 
 export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ week?: string; add?: string; error?: string; person?: string; from?: string; until?: string }> }) {
   const { week: asked, add, error, ...kept } = await searchParams;
-  const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
+  const week = isIsoDate(asked) ? mondayOf(asked) : store().currentWeek();
+  const days = twoWeeks(week);
   return (
     <OfficeShell
       active="planner"
@@ -137,7 +141,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         <>
           <div className="week-switch">
             <Link className="btn ghost icon" aria-label="One week back" href={`/planner?week=${addDays(week, -7)}`}>&lsaquo;</Link>
-            <span>{dateLabel(week)} to {dateLabel(addDays(week, 12))}</span>
+            <span>{dateLabel(days[0])} to {dateLabel(days[days.length - 1])}</span>
             <Link className="btn ghost icon" aria-label="One week forward" href={`/planner?week=${addDays(week, 7)}`}>&rsaquo;</Link>
           </div>
           <Link className="btn ghost" href={`/planner?week=${week}&add=job`}>Add job</Link>

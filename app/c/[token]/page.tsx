@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { addDays, currentWeek, isIsoDate, mondayOf, todayIso, weekDays } from "@/lib/roster";
+import { addDays, isIsoDate, mondayOf, todayIso } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { CrewView } from "./crew-view";
 
@@ -13,14 +13,15 @@ export default async function CrewPage(props: { params: Promise<{ token: string 
   const asked = await props.searchParams;
   const today = todayIso();
   // An old WhatsApp message can ask for an old week. Then the page shows the current week. The crew can look 4 weeks ahead at most.
-  const firstWeek = currentWeek(today);
+  const firstWeek = s.currentWeek(today);
   const lastWeek = addDays(firstWeek, 28);
   const want = isIsoDate(asked.week) ? mondayOf(asked.week) : firstWeek;
   const week = want < firstWeek ? firstWeek : want > lastWeek ? lastWeek : want;
-  const days = weekDays(week);
+  const crewWeek = s.crewWeek(week);
+  const days = crewWeek.days;
   return (
     <CrewView
-      week={s.crewWeek(week)} days={days} today={today} path={`/c/${token}`} firstWeek={firstWeek} lastWeek={lastWeek}
+      week={crewWeek} days={days} today={today} path={`/c/${token}`} firstWeek={firstWeek} lastWeek={lastWeek}
       tab={asked.tab === "mine" ? "mine" : "all"} day={days.find((d) => d === asked.day)}
     />
   );

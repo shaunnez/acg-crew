@@ -48,6 +48,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   replyAs: () => actions.replyAs(form({ person: "1", text: "1" })),
   removeDevice: () => actions.removeDevice(form({ id: "1" })),
   makeNewLinks: () => actions.makeNewLinks(),
+  saveWorkDays: () => actions.saveWorkDays(form({ day: "0" })),
 };
 /** All data that an action can change, as one text. */
 const dump = () =>
@@ -78,6 +79,16 @@ describe("actions with the office cookie", () => {
     await expect(actions.makeNewLinks()).rejects.toThrow("REDIRECT /access?done=links");
     expect(store().devices().map((d) => d.label)).toEqual(["Sam · Mac · Chrome"]);
     expect(store().canWrite(jar.get("acg_office"))).toBe(true);
+  });
+  it("saves the work days, and refuses a form with no day", async () => {
+    jar.set("acg_office", store().tokens().office);
+    const days = new FormData();
+    for (const day of ["1", "2", "0"]) days.append("day", day);
+    await expect(actions.saveWorkDays(days)).rejects.toThrow("REDIRECT /settings?saved=1");
+    expect(store().workDays()).toEqual([0, 1, 2]);
+    await expect(actions.saveWorkDays(new FormData())).rejects.toThrow("REDIRECT /settings?error=days");
+    expect(store().workDays()).toEqual([0, 1, 2]);
+    store().setWorkDays([1, 2, 3, 4, 5, 6]);
   });
   it("copies last week one time, and gives the number of new places to the board", async () => {
     jar.set("acg_office", store().tokens().office);

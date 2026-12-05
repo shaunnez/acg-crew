@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
-import { addDays, mondayOf, todayIso } from "./roster";
+import { addDays, DEFAULT_WORK_DAYS, mondayOf, todayIso } from "./roster";
 
 export const newToken = () => randomBytes(16).toString("hex");
 
@@ -89,9 +89,11 @@ export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-  const setToken = db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)");
-  setToken.run("crew_token", newToken());
-  setToken.run("office_token", newToken());
+  // Each setting gets its first value one time. A database from before a setting existed gets it here.
+  const setDefault = db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)");
+  setDefault.run("crew_token", newToken());
+  setDefault.run("office_token", newToken());
+  setDefault.run("work_days", DEFAULT_WORK_DAYS.join(""));
   const empty = (db.prepare("SELECT COUNT(*) AS n FROM people").get() as { n: number }).n === 0;
   if (options.seed && empty) seed(db);
   return db;

@@ -9,10 +9,11 @@ import { SiteForm } from "./site-form";
 export const metadata = { title: "Sites · ACG roster" };
 
 function Sites({ editId, week }: { editId: number; week: string }) {
-  const sites = store().sites();
-  const archived = store().archivedSites();
+  const s = store();
+  const sites = s.sites();
+  const archived = s.archivedSites();
   const editing = sites.find((s) => s.id === editId);
-  const fresh: SiteInput = { name: "", address: "", work: WORK_TYPES[0], firstDay: nextWorkDay(todayIso()), days: 5, startTime: "7:00 am", shift: "day", note: "" };
+  const fresh: SiteInput = { name: "", address: "", work: WORK_TYPES[0], firstDay: nextWorkDay(todayIso(), s.workDays()), days: 5, startTime: "7:00 am", shift: "day", note: "" };
   return (
     <main className="page">
       <div className="card-row" style={{ flexDirection: "column", alignItems: "center" }}>

@@ -1,11 +1,11 @@
 import { ImageResponse } from "next/og";
-import { dayLabel, longLabel, namesById, SITE_COLORS, weekDays } from "@/lib/roster";
+import { dayLabel, longLabel, namesById, SITE_COLORS } from "@/lib/roster";
 import type { CrewWeek } from "@/lib/store";
 
 /** The picture for the WhatsApp group: the board with names. It has no mobile numbers. */
 export function weekPicture(data: CrewWeek, oneDay?: string | null): ImageResponse {
   const week = data.weekStart;
-  const days = oneDay && weekDays(week).includes(oneDay) ? [oneDay] : weekDays(week);
+  const days = oneDay && data.days.includes(oneDay) ? [oneDay] : data.days;
   const nameOf = namesById(data.people);
   const names = (siteId: number, date: string) => data.assignments.filter((a) => a.siteId === siteId && a.date === date).map((a) => nameOf.get(a.personId) ?? "");
 

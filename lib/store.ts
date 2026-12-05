@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { getDb, newToken } from "./db";
-import { addDays, assignmentKey, changeMessage, HOW_TO_REPLY, jobMessage, mondayOf, namesById, shortName, SITE_COLORS, type Assignment, type JobSite, type Who } from "./roster";
+import { addDays, assignmentKey, changeMessage, currentWeek, HOW_TO_REPLY, jobMessage, mondayOf, namesById, shortName, SITE_COLORS, todayIso, weekDays, type Assignment, type JobSite, type Who, type WorkDays } from "./roster";
 
 export type Site = {
   id: number; name: string; address: string; work: string; firstDay: string; days: number;
@@ -21,6 +21,8 @@ export type Notice = { personId: number; date: string; siteIds: number[]; status
 /** What the crew link may see. It has no mobile numbers. */
 export type CrewWeek = {
   weekStart: string;
+  /** The work days of the week. */
+  days: string[];
   sites: Omit<Site, "firstDay" | "days">[];
   people: Who[];
   assignments: Assignment[];
@@ -125,6 +127,18 @@ export function makeStore(db: DatabaseSync) {
       });
     },
 
+    // ----- work days -----
+    /** The days of the week that have a roster. Each number is a day of `Date.getUTCDay`: 0 is Sunday. */
+    workDays: (): WorkDays => [...setting("work_days")].map(Number),
+    /** The Monday of the week to show first. */
+    currentWeek: (today = todayIso()) => currentWeek(today, store.workDays()),
+    /** A day that leaves the list keeps its people in the data. They do not show. They show again if the day comes back. */
+    setWorkDays(days: WorkDays) {
+      const clean = [0, 1, 2, 3, 4, 5, 6].filter((day) => days.includes(day));
+      if (clean.length === 0) throw new Error("Tick one work day or more.");
+      run("UPDATE settings SET value = ? WHERE key = 'work_days'", clean.join(""));
+    },
+
     // ----- sites -----
     sites: () => all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 0 ORDER BY id`),
     addSite(input: SiteInput): number {
@@ -188,13 +202,13 @@ export function makeStore(db: DatabaseSync) {
     },
 
     // ----- the week -----
-    /** The assignments of `weeks` weeks, from the Monday `weekStart`. */
+    /** The assignments of `weeks` weeks, from the Monday `weekStart`. It gives only the work days. In SQLite, `%w` is 0 for Sunday. */
     assignments(weekStart: string, weeks = 1): Assignment[] {
       return all<Assignment>(
         `SELECT a.site_id AS siteId, a.person_id AS personId, a.date FROM assignments a
          JOIN sites s ON s.id = a.site_id AND s.archived = 0 JOIN people p ON p.id = a.person_id AND p.archived = 0
-         WHERE a.date BETWEEN ? AND ? ORDER BY a.date, a.site_id, a.person_id`,
-        weekStart, addDays(weekStart, weeks * 7 - 2),
+         WHERE a.date BETWEEN ? AND ? AND instr(?, strftime('%w', a.date)) > 0 ORDER BY a.date, a.site_id, a.person_id`,
+        weekStart, addDays(weekStart, weeks * 7 - 1), setting("work_days"),
       );
     },
     assign: (siteId: number, personId: number, date: string) => void run("INSERT OR IGNORE INTO assignments VALUES (?, ?, ?)", siteId, personId, date),
@@ -238,29 +252,31 @@ export function makeStore(db: DatabaseSync) {
         for (const personId of after) if (!before.includes(personId)) store.assign(siteId, personId, date);
       });
     },
-    /** Copies the week before `weekStart` into `weekStart`. It keeps what is there. It gives the number of new places. Archived sites and people are not copied. */
+    /** Copies the week before `weekStart` into `weekStart`. It keeps what is there. It gives the number of new places. Archived sites, archived people, and days that are not work days are not copied. */
     copyLastWeek(weekStart: string): number {
       return Number(run(
         `INSERT OR IGNORE INTO assignments SELECT a.site_id, a.person_id, date(a.date, '+7 days') FROM assignments a
          JOIN sites s ON s.id = a.site_id AND s.archived = 0 JOIN people p ON p.id = a.person_id AND p.archived = 0
-         WHERE a.date BETWEEN ? AND ?`,
-        addDays(weekStart, -7), addDays(weekStart, -2),
+         WHERE a.date BETWEEN ? AND ? AND instr(?, strftime('%w', a.date)) > 0`,
+        addDays(weekStart, -7), addDays(weekStart, -1), setting("work_days"),
       ).changes);
     },
     /**
      * For each site that has people: the number of days with people, to `today` (`done`) and after it (`ahead`).
-     * `personDays` counts each person on each day. The page "Days on site" uses this.
+     * `personDays` counts each person on each day. It counts only the work days. The page "Days on site" uses this.
      */
     siteDays: (today: string) =>
       all<{ siteId: number; done: number; ahead: number; personDays: number }>(
         `SELECT a.site_id AS siteId, COUNT(DISTINCT CASE WHEN a.date <= ? THEN a.date END) AS done,
          COUNT(DISTINCT CASE WHEN a.date > ? THEN a.date END) AS ahead, COUNT(*) AS personDays
-         FROM assignments a JOIN people p ON p.id = a.person_id AND p.archived = 0 GROUP BY a.site_id`,
-        today, today,
+         FROM assignments a JOIN people p ON p.id = a.person_id AND p.archived = 0
+         WHERE instr(?, strftime('%w', a.date)) > 0 GROUP BY a.site_id`,
+        today, today, setting("work_days"),
       ),
     crewWeek(weekStart: string): CrewWeek {
       return {
         weekStart,
+        days: weekDays(weekStart, store.workDays()),
         sites: store.sites().map(({ id, name, address, work, startTime, shift, note, color, bring, contact }) => ({ id, name, address, work, startTime, shift, note, color, bring, contact })),
         people: store.who(),
         assignments: store.assignments(weekStart),

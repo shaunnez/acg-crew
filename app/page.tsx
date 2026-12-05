@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { addDays, currentWeek, isIsoDate, mondayOf, todayIso, weekDays } from "@/lib/roster";
+import { addDays, isIsoDate, mondayOf, nextWorkDay, previousWorkDay, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { Board, type Note } from "./board";
 import { OfficeShell } from "./office-shell";
@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "Week by site · ACG roster" };
 
 function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?: string }) {
   const s = store();
-  const days = weekDays(week);
+  const work = s.workDays();
+  const days = weekDays(week, work);
   const data = {
     days,
     initialDay: day && days.includes(day) ? day : days.includes(todayIso()) ? todayIso() : days[0],
@@ -29,14 +30,16 @@ function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?:
       {/* The board has no key. So the search text and "Show crews" stay when the week changes. */}
       <div className="desktop-only"><Board {...data} note={note} /></div>
       {/* The key resets the selected day when the week changes. */}
-      <div className="phone-only"><PhoneBoard key={data.initialDay} {...data} /></div>
+      <div className="phone-only">
+        <PhoneBoard key={data.initialDay} {...data} dayBefore={previousWorkDay(data.initialDay, work)} dayAfter={nextWorkDay(data.initialDay, work)} />
+      </div>
     </>
   );
 }
 
 export default async function BoardPage({ searchParams }: { searchParams: Promise<{ week?: string; day?: string; copied?: string }> }) {
   const { week: asked, day, copied } = await searchParams;
-  const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
+  const week = isIsoDate(asked) ? mondayOf(asked) : store().currentWeek();
   return (
     <OfficeShell active="board" week={week} copied={copied}>
       <WeekBoard week={week} day={day} copied={copied} />

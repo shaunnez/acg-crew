@@ -28,9 +28,9 @@ function rosterChanged(s: Store) {
   s.syncNotices(todayIso());
   refresh();
 }
-/** A list of dates from the browser. One planner bar has 6 days or fewer. */
+/** A list of dates from the browser. One planner bar has 7 days or fewer. */
 function days(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > 12) throw new Error("Those days are not valid. Reload the page.");
+  if (!Array.isArray(value) || value.length > 14) throw new Error("Those days are not valid. Reload the page.");
   return value.map(day);
 }
 
@@ -63,8 +63,8 @@ export async function addJob(form: FormData) {
   const s = await officeStore();
   const first = day(form.get("firstDay"));
   const count = Number(form.get("days"));
-  if (!Number.isInteger(count) || count < 1 || count > 12) throw new Error("Type a number of days from 1 to 12.");
-  s.setPersonDays(id(form.get("person")), id(form.get("site")), workDays(first, count));
+  if (!Number.isInteger(count) || count < 1 || count > 14) throw new Error("Type a number of days from 1 to 14.");
+  s.setPersonDays(id(form.get("person")), id(form.get("site")), workDays(first, count, s.workDays()));
   rosterChanged(s);
   // "replace": the Back button of the browser does not open the form again.
   redirect(`/planner?week=${day(form.get("week"))}`, "replace");
@@ -213,6 +213,18 @@ export async function restorePerson(form: FormData): Promise<PersonResult> {
   const result = withName(() => s.restorePerson(id(form.get("id"))));
   if (!result.error) rosterChanged(s);
   return result;
+}
+
+// ----- settings -----
+/** The form "Work days". With no day ticked, the page shows an error. */
+export async function saveWorkDays(form: FormData) {
+  const s = await officeStore();
+  const ticked = form.getAll("day").map(Number);
+  if (ticked.length === 0) redirect("/settings?error=days", "replace");
+  s.setWorkDays(ticked);
+  // A person can have a job message for a day that is not a work day now. That person gets a change message.
+  rosterChanged(s);
+  redirect("/settings?saved=1", "replace");
 }
 
 // ----- sending (mock) and access -----

@@ -5,7 +5,7 @@ import { dayLabel, longLabel, personBars, shortName, SITE_COLORS, type Assignmen
 import { setPersonDays, swapDays } from "../actions";
 
 type Props = {
-  /** 2 weeks: 12 days. */
+  /** The work days of 2 weeks. */
   days: string[];
   people: Who[];
   sites: { id: number; name: string; color: number }[];
@@ -55,7 +55,7 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
         {sites.map((s) => <span key={s.id}><span className="dot" style={{ background: SITE_COLORS[s.color].dot }} />{s.name}</span>)}
       </div>
       <div className="grid-scroll">
-        <div className={`plan-grid${busy ? " busy" : ""}`}>
+        <div className={`plan-grid${busy ? " busy" : ""}`} style={{ "--days": days.length } as React.CSSProperties}>
           <div className="plan-row head">
             <div />
             {days.map((d) => <div key={d}>{dayLabel(d)}</div>)}
@@ -76,15 +76,16 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
                     role="button"
                     tabIndex={0}
                     aria-pressed={on}
-                    aria-label={`${p.name}, ${site?.name}, ${longLabel(days[bar.start])} to ${longLabel(days[bar.start + bar.span - 1])}`}
-                    className={`plan-bar${on ? " on" : ""}`}
-                    style={{ ...span, background: site && SITE_COLORS[site.color].tint }}
+                    aria-label={`${p.name}, ${site?.name}, ${longLabel(days[bar.start])} to ${longLabel(days[bar.start + bar.span - 1])}${bar.onLeave ? ", on leave" : ""}`}
+                    // A job on a day of leave is amber, as on the week board. A click gives the button to take the person off.
+                    className={`plan-bar${bar.onLeave ? " on-leave" : ""}${on ? " on" : ""}`}
+                    style={{ ...span, background: site && !bar.onLeave ? SITE_COLORS[site.color].tint : undefined }}
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData("text/plain", `move|${p.id}|${bar.start}`)}
                     onClick={pick}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}
                   >
-                    {site && shortName(site.name)}
+                    {bar.onLeave && "Leave · "}{site && shortName(site.name)}
                     <span
                       className="grip"
                       draggable

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb } from "./db";
+import { addDays } from "./roster";
 import { makeStore, NameError, type Store } from "./store";
 
 const MON = "2026-12-07";
@@ -347,5 +348,51 @@ describe("review fixes", () => {
     expect(s.who()[0]).toEqual({ id: p1, name: "Mike", leaveFrom: "2027-01-04", leaveUntil: "2027-01-15" });
     s.setLeave(p1, "2027-01-04", "");
     expect(s.who()[0].leaveFrom).toBe("");
+  });
+});
+
+describe("work days", () => {
+  const SAT = "2026-12-12";
+  const SUN = "2026-12-13";
+
+  it("starts with Monday to Saturday", () => {
+    expect(s.workDays()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(s.crewWeek(MON).days).toHaveLength(6);
+  });
+  it("shows Sunday in the week when Sunday is a work day", () => {
+    s.assign(siteA, p1, SUN);
+    expect(on(siteA, SUN)).toEqual([]);
+    s.setWorkDays([0, 1, 2, 3, 4, 5, 6]);
+    expect(on(siteA, SUN)).toEqual([p1]);
+    expect(s.crewWeek(MON).days[6]).toBe(SUN);
+  });
+  it("hides the people on a day that is not a work day now, and shows them again when the day comes back", () => {
+    s.assign(siteA, p1, SAT);
+    s.setWorkDays([1, 2, 3, 4, 5]);
+    expect(on(siteA, SAT)).toEqual([]);
+    expect(s.sendJobs(SAT)).toBe(0);
+    expect(s.siteDays(MON)).toEqual([]);
+    s.setWorkDays([6, 1, 2, 3, 4, 5]);
+    expect(s.workDays()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(on(siteA, SAT)).toEqual([p1]);
+  });
+  it("copies Sunday of last week only when Sunday is a work day", () => {
+    s.assign(siteA, p1, addDays(SUN, -7));
+    expect(s.copyLastWeek(MON)).toBe(0);
+    s.setWorkDays([0, 1]);
+    expect(s.copyLastWeek(MON)).toBe(1);
+    expect(on(siteA, SUN)).toEqual([p1]);
+  });
+  it("refuses a list with no work day, and ignores a number that is not a day", () => {
+    expect(() => s.setWorkDays([])).toThrow(/one work day or more/);
+    expect(() => s.setWorkDays([7, -1])).toThrow(/one work day or more/);
+    s.setWorkDays([3, 9]);
+    expect(s.workDays()).toEqual([3]);
+  });
+  it("shows the next week first when this week has no work day left", () => {
+    s.setWorkDays([1, 2, 3, 4, 5]);
+    expect(s.currentWeek("2026-12-12")).toBe("2026-12-14"); // Saturday
+    s.setWorkDays([0, 1, 2, 3, 4, 5, 6]);
+    expect(s.currentWeek("2026-12-13")).toBe(MON); // Sunday
   });
 });

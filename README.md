@@ -41,6 +41,7 @@ If the app says that the database is from a different version, do the same.
 | People | `/people` |
 | Send to WhatsApp group (mock) | `/send` |
 | Who can use it | `/access` |
+| Settings: the work days of the week | `/settings` |
 | Crew link | `/c/<token>` |
 | Fake group chat | `/mock-whatsapp` |
 | Fake chat with one person | `/mock-whatsapp/<person id>` |

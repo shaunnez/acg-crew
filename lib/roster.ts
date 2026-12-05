@@ -42,9 +42,21 @@ export function mondayOf(iso: string): string {
   return addDays(iso, -((utc(iso).getUTCDay() + 6) % 7));
 }
 
-/** Monday to Saturday. */
-export function weekDays(weekStart: string): string[] {
-  return [0, 1, 2, 3, 4, 5].map((n) => addDays(weekStart, n));
+/**
+ * The days of the week that have a roster. The office sets them on the page "Settings".
+ * Each number is a day of `Date.getUTCDay`: 0 is Sunday and 6 is Saturday.
+ */
+export type WorkDays = number[];
+/** Monday to Saturday. A new database starts with these days. */
+export const DEFAULT_WORK_DAYS: WorkDays = [1, 2, 3, 4, 5, 6];
+/** The 7 days in the order of a week, with the names: Monday first, Sunday last. */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0].map((day) => ({ day, name: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day] }));
+
+export const isWorkDay = (iso: string, work: WorkDays) => work.includes(utc(iso).getUTCDay());
+
+/** The work days of the week that starts on the Monday `weekStart`. */
+export function weekDays(weekStart: string, work: WorkDays): string[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(weekStart, n)).filter((date) => isWorkDay(date, work));
 }
 
 /** The company is in Auckland. The server can be in a different time zone. */
@@ -65,9 +77,9 @@ export function timeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-NZ", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
 }
 
-/** The Monday of the week to show first. Sunday has no roster, so on Sunday it is the next week. */
-export function currentWeek(today = todayIso()): string {
-  return mondayOf(utc(today).getUTCDay() === 0 ? addDays(today, 1) : today);
+/** The Monday of the week to show first. If this week has no work day from today, it is the next week. */
+export function currentWeek(today: string, work: WorkDays): string {
+  return mondayOf(nextWorkDay(addDays(today, -1), work));
 }
 
 /** "Mon 7" */
@@ -132,10 +144,16 @@ export function clashText(assignments: Assignment[], people: Who[], sites: { id:
 /** The key used to compare a week with the week that was last sent. */
 export const assignmentKey = (a: Assignment) => `${a.siteId}|${a.personId}|${a.date}`;
 
-/** The next day with a roster. It skips Sunday. */
-export function nextWorkDay(iso: string): string {
+/** The first work day after `iso`. `work` must have one day or more. */
+export function nextWorkDay(iso: string, work: WorkDays): string {
   const next = addDays(iso, 1);
-  return utc(next).getUTCDay() === 0 ? addDays(next, 1) : next;
+  return isWorkDay(next, work) ? next : nextWorkDay(next, work);
+}
+
+/** The last work day before `iso`. */
+export function previousWorkDay(iso: string, work: WorkDays): string {
+  const before = addDays(iso, -1);
+  return isWorkDay(before, work) ? before : previousWorkDay(before, work);
 }
 
 export type Change = { personId: number; date: string; from: number[]; to: number[] };
@@ -165,26 +183,29 @@ export function shortName(name: string): string {
 
 export const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
-export type Bar = { start: number; span: number; kind: "site" | "clash" | "leave" | "free"; siteId: number };
+/** `onLeave` is true for a bar of kind "site" on days that the person is on leave. The office must take the person off or change the leave. */
+export type Bar = { start: number; span: number; kind: "site" | "clash" | "leave" | "free"; siteId: number; onLeave: boolean };
 
-/** One row of the planner: runs of days with the same status. A run stops at the end of a week of 6 days. */
+/** One row of the planner: runs of days with the same status. A run stops at the end of a week. */
 export function personBars(days: string[], mine: Assignment[], person: Pick<Who, "leaveFrom" | "leaveUntil">): Bar[] {
   const bars: Bar[] = [];
   days.forEach((date, i) => {
     const sites = mine.filter((a) => a.date === date).map((a) => a.siteId);
     const kind = sites.length > 1 ? "clash" : sites.length === 1 ? "site" : isOnLeave(person, date) ? "leave" : "free";
     const siteId = kind === "site" ? sites[0] : 0;
+    const onLeave = kind === "site" && isOnLeave(person, date);
     const last = bars[bars.length - 1];
-    if (last && i % 6 !== 0 && last.kind === kind && last.siteId === siteId) last.span += 1;
-    else bars.push({ start: i, span: 1, kind, siteId });
+    const sameWeek = i > 0 && mondayOf(days[i - 1]) === mondayOf(date);
+    if (last && sameWeek && last.kind === kind && last.siteId === siteId && last.onLeave === onLeave) last.span += 1;
+    else bars.push({ start: i, span: 1, kind, siteId, onLeave });
   });
   return bars;
 }
 
-/** `count` days with a roster, from `first`. It skips Sunday. */
-export function workDays(first: string, count: number): string[] {
-  const days = [utc(first).getUTCDay() === 0 ? addDays(first, 1) : first];
-  while (days.length < count) days.push(nextWorkDay(days[days.length - 1]));
+/** `count` work days, from `first`. If `first` is not a work day, the list starts on the next work day. */
+export function workDays(first: string, count: number, work: WorkDays): string[] {
+  const days = [isWorkDay(first, work) ? first : nextWorkDay(first, work)];
+  while (days.length < count) days.push(nextWorkDay(days[days.length - 1], work));
   return days;
 }
 
