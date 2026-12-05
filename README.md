@@ -17,6 +17,9 @@ npm run dev
 
 Open http://localhost:3000. Press "Local test: open the office link". Type a name, then press "Yes, use this device". The first button shows only in development.
 
+To use a phone on the same Wi-Fi, open the "Network" address that `npm run dev` prints, for example `http://192.168.4.134:3000`.
+If the address of the computer changes, start the app again. `next.config.ts` reads the address at the start.
+
 To start again with new fake data, stop the app and delete `data/roster.db`.
 If the app says that the database is from a different version, do the same.
 

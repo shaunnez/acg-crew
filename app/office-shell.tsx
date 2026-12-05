@@ -66,7 +66,7 @@ export async function OfficeShell(props: {
               <Link className="btn amber" href={`/send?week=${week}`}>Send to WhatsApp group</Link>
             </div>
           )}
-          {extra && <div className="bar-group">{extra}</div>}
+          {extra && <div className="bar-group bar-extra">{extra}</div>}
         </header>
         <Tabs active={active} />
       </div>

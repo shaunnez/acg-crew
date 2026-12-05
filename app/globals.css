@@ -286,6 +286,11 @@ textarea.input { height: 120px; padding: 12px; }
   .tabs a { white-space: nowrap; padding: 0 12px; }
   .site-days .name { min-height: 44px; display: inline-flex; align-items: center; }
   .bar { padding-inline: 16px; }
+  /* The controls of the planner stay on one row. On a narrow phone, the dates go on 2 lines. */
+  .bar-extra { flex-basis: 100%; flex-wrap: nowrap; gap: 4px; }
+  .bar-extra .week-switch { flex: 1; min-width: 0; gap: 4px; }
+  .bar-extra .week-switch span { flex: 1; padding: 0; text-align: center; font-size: 13px; }
+  .bar-extra .btn:not(.icon) { padding: 0 8px; }
   .page { padding: 16px 12px; }
 }
 /* A press on an action that is hard to undo asks one question first. */
@@ -308,7 +313,8 @@ textarea.input { height: 120px; padding: 12px; }
 /* The name column is 70px and the gap is 4px. `NAME_WIDTH` in planner-grid.tsx is the sum. */
 .plan-row { display: grid; grid-template-columns: 70px repeat(12, minmax(0, 1fr)); gap: 4px; min-height: 36px; align-items: stretch; }
 .plan-row.head { min-height: 0; color: var(--muted); text-align: center; padding-bottom: 4px; }
-.plan-row .who { font-size: 14px; align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The name fills the height of the row, so its white background hides the bars that scroll below it. */
+.plan-row .who { font-size: 14px; align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-bar { position: relative; border-radius: 6px; padding: 10px; overflow: hidden; white-space: nowrap; cursor: grab; }
 .plan-bar.on { outline: 2px solid var(--ink); }
 .plan-bar.free { border: 1px dashed #a8a49c; padding: 9px; color: var(--muted); cursor: default; }
@@ -320,6 +326,8 @@ textarea.input { height: 120px; padding: 12px; }
 .status-row a { font-weight: 600; color: var(--ink); text-decoration: none; }
 .status-row a:hover { text-decoration: underline; }
 /* On a phone, the name is large enough for a finger. */
+/* A phone that is 320px wide has no room for one row. The 2 buttons go below the dates. */
+@media (max-width: 359px) { .bar-extra { flex-wrap: wrap; } .bar-extra .week-switch { flex-basis: 100%; } }
 @media (max-width: 767px) { .status-row { padding: 0; } .status-row a { flex-grow: 1; min-height: 44px; display: flex; align-items: center; } }
 .ok-text { color: #1f5a22; font-weight: 700; }
 .badge.problem { background: #fde2d8; color: var(--danger); }
