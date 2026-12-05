@@ -13,26 +13,31 @@ const { signInThisDevice } = await import("@/app/o/[token]/actions");
 const { store } = await import("./store");
 
 beforeEach(() => jar.clear());
+const named = (name: string) => {
+  const form = new FormData();
+  form.set("name", name);
+  return form;
+};
 
 describe("the button on the office link page", () => {
   it("adds no device for a wrong token or an old token", async () => {
     const old = store().tokens().office;
-    await expect(signInThisDevice("wrong")).rejects.toThrow("REDIRECT /o/old");
-    await expect(signInThisDevice(store().tokens().crew)).rejects.toThrow("REDIRECT /o/old");
+    await expect(signInThisDevice("wrong", named("Sam"))).rejects.toThrow("REDIRECT /o/old");
+    await expect(signInThisDevice(store().tokens().crew, named("Sam"))).rejects.toThrow("REDIRECT /o/old");
     expect(store().devices()).toEqual([]);
     store().rotateTokens();
-    await expect(signInThisDevice(old)).rejects.toThrow("REDIRECT /o/old");
+    await expect(signInThisDevice(old, named("Sam"))).rejects.toThrow("REDIRECT /o/old");
     expect(store().devices()).toEqual([]);
     expect(jar.size).toBe(0);
   });
-  it("adds exactly 1 device for the right token, sets the cookie, and opens the board", async () => {
-    await expect(signInThisDevice(store().tokens().office)).rejects.toThrow(/REDIRECT \/$/);
+  it("adds exactly 1 device for the right token, with the name of the person, sets the cookie, and opens the board", async () => {
+    await expect(signInThisDevice(store().tokens().office, named(" Sam "))).rejects.toThrow(/REDIRECT \/$/);
     const devices = store().devices();
-    expect(devices.map((d) => d.label)).toEqual(["Mac · Chrome"]);
+    expect(devices.map((d) => d.label)).toEqual(["Sam · Mac · Chrome"]);
     expect(jar.get("acg_office")).toBe(devices[0].token);
     expect(store().canWrite(jar.get("acg_office"))).toBe(true);
     // A second press on the same device adds no second device.
-    await expect(signInThisDevice(store().tokens().office)).rejects.toThrow(/REDIRECT \/$/);
+    await expect(signInThisDevice(store().tokens().office, named("Sam"))).rejects.toThrow(/REDIRECT \/$/);
     expect(store().devices().length).toBe(1);
   });
 });

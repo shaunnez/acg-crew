@@ -55,7 +55,7 @@ function seed(db: DatabaseSync) {
   );
   addSite.run("Dock St warehouse", "12 Dock St, Onehunga", "Grinding", week, 10, "7:00 am", "day", "Park at the rear gate.", 0, "Knee pads", "Ask for Pat");
   addSite.run("Marina apartments", "4 Marina Rise, Westhaven", "Polishing", week, 12, "7:30 am", "day", "Level 2. Use the goods lift.", 1, "Ear muffs", "Ask for Mere");
-  addSite.run("Hill Rd school hall", "88 Hill Rd, Manurewa", "Floor prep", addDays(week, 2), 5, "6:30 am", "day", "Sign in at the school office.", 2, "Dust masks", "Ask for Lee");
+  addSite.run("Hill Rd school hall", "88 Hill Rd, Manurewa", "Floor prep", addDays(week, 2), 6, "6:30 am", "day", "Sign in at the school office.", 2, "Dust masks", "Ask for Lee");
   addSite.run("Kings Rd showroom", "210 Kings Rd, Mt Roskill", "Polishing", week, 12, "7:00 am", "day", "Use the side door.", 3, "Knee pads", "Ask for Sina");
 
   const crews: string[][] = [["Mike", "Tane", "Josh"], ["Aroha", "Sam"], ["Liam", "Priya"]];

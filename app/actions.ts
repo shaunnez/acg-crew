@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { officeStore, origin, signInDevice } from "@/lib/auth";
+import { deviceLabel, officeStore, officeToken, origin, signInDevice } from "@/lib/auth";
 import { isIsoDate, longLabel, mondayOf, todayIso, weekMessage, workDays, WORK_TYPES } from "@/lib/roster";
 import { NameError, type SiteInput, type Store } from "@/lib/store";
 import { weekPicture } from "./week-picture";
@@ -231,7 +231,7 @@ export async function textOfficeLink(form: FormData) {
   const s = await officeStore();
   const mobile = text(form, "mobile");
   if (!mobile) throw new Error("Type a mobile number.");
-  s.send("sms", `To ${mobile}: Open this link one time to change the ACG roster: ${await origin()}/o/${s.tokens().office}`);
+  s.send("sms", `To ${mobile}: Open this link and press Yes to change the ACG roster: ${await origin()}/o/${s.tokens().office}`);
   redirect("/mock-whatsapp");
 }
 /** Mock: sends the job for one day to each person, or sends it again to the people with no reply. The real app does this at 5:00 pm. */
@@ -255,8 +255,12 @@ export async function removeDevice(form: FormData) {
 }
 /** Stops the old links and signs out every other device. This device stays signed in. */
 export async function makeNewLinks() {
-  (await officeStore()).rotateTokens();
-  await signInDevice((await headers()).get("user-agent") ?? "");
+  const s = await officeStore();
+  // This device keeps its name in the list of devices.
+  const token = await officeToken();
+  const label = s.devices().find((d) => d.token === token)?.label ?? deviceLabel((await headers()).get("user-agent") ?? "");
+  s.rotateTokens();
+  await signInDevice(label);
   refresh();
   // The page looks almost the same after this. The address tells the page to say that the links are new.
   redirect("/access?done=links");

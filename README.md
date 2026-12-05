@@ -15,14 +15,14 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Press "Local test: open the office link", then "Yes, use this device". The first button shows only in development.
+Open http://localhost:3000. Press "Local test: open the office link". Type a name, then press "Yes, use this device". The first button shows only in development.
 
 To start again with new fake data, stop the app and delete `data/roster.db`.
 If the app says that the database is from a different version, do the same.
 
 ## Access, with no passwords
 
-- Office link `/o/<token>`: asks one question, then keeps the device signed in. It can change data.
+- Office link `/o/<token>`: asks for your name and one question, then keeps the device signed in. It can change data. The name shows in the list of devices.
 - Crew link `/c/<token>`: shows the roster. It cannot change data and it shows no mobile numbers.
 - "Make new links" on the "Who can use it" page stops the old links and signs out all other devices.
 - "Remove" of one device also makes a new office link. The other devices stay signed in.

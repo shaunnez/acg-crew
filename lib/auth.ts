@@ -22,7 +22,7 @@ export async function officeStore(): Promise<Store> {
   return store();
 }
 
-/** "Mac · Chrome", from the User-Agent header. Only a label for the device list. */
+/** "Mac · Chrome", from the User-Agent header. The device list shows it after the name of the person. */
 export function deviceLabel(userAgent: string): string {
   const device = /iPhone/.test(userAgent) ? "iPhone" : /iPad/.test(userAgent) ? "iPad" : /Android/.test(userAgent) ? "Android phone"
     : /Macintosh/.test(userAgent) ? "Mac" : /Windows/.test(userAgent) ? "Windows computer" : "Computer";
@@ -31,9 +31,9 @@ export function deviceLabel(userAgent: string): string {
   return `${device} · ${browser}`;
 }
 
-/** Remembers this device as an office device for one year. */
-export async function signInDevice(userAgent: string): Promise<void> {
-  const token = store().addDevice(deviceLabel(userAgent));
+/** Remembers this device as an office device for one year. The device list shows `label`, for example "Sam · Mac · Chrome". */
+export async function signInDevice(label: string): Promise<void> {
+  const token = store().addDevice(label);
   (await cookies()).set(OFFICE_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
 }
 

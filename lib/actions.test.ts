@@ -72,6 +72,13 @@ describe("actions with no office cookie", () => {
 });
 
 describe("actions with the office cookie", () => {
+  it("keeps the name of this device when it makes new links", async () => {
+    jar.set("acg_office", store().addDevice("Sam · Mac · Chrome"));
+    store().addDevice("Other phone");
+    await expect(actions.makeNewLinks()).rejects.toThrow("REDIRECT /access?done=links");
+    expect(store().devices().map((d) => d.label)).toEqual(["Sam · Mac · Chrome"]);
+    expect(store().canWrite(jar.get("acg_office"))).toBe(true);
+  });
   it("copies last week one time, and gives the number of new places to the board", async () => {
     jar.set("acg_office", store().tokens().office);
     store().assign(1, 1, "2027-05-31");

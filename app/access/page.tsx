@@ -41,7 +41,7 @@ async function Access({ newLinks }: { newLinks: boolean }) {
             <div className="devices">
               {devices.length === 0 && <div className="list-row muted" style={{ minHeight: 52 }}>No devices yet.</div>}
               {devices.map((d) => {
-                // The label is "Mac · Chrome". An old label can have one part only.
+                // The label is "Sam · Mac · Chrome". An old label has no name.
                 const [device, ...rest] = d.label.split(" · ");
                 return (
                   <div key={d.id} className="list-row" style={{ minHeight: 52 }}>
