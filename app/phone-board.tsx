@@ -91,15 +91,18 @@ function Sheet({ site, day, people, crews, sites, assignments, draft, onDraft }:
       </div>
       <label htmlFor="note" className="label" style={{ marginTop: 8 }}>Note for the crew</label>
       <input id="note" className="input" style={{ height: 44 }} value={note} onChange={(e) => change({ ticks: {}, ...draft, note: e.target.value })} />
-      {clashes.length > 0 && (
-        <div className="strip warn">{clashes.map((c) => `${nameList(c.names)} ${c.names.length === 1 ? "is" : "are"} also on ${c.site} on this day.`).join(" ")}</div>
-      )}
-      {result === "saved" ? <div className="strip ok">Saved. The group has the message.</div>
-        : result ? <div className="form-error" role="alert">{result}</div> : null}
-      {/* With no change, a press must not post a second message to the group. */}
-      <button className="btn primary big" style={{ marginTop: 10 }} disabled={busy || !changed} onClick={save}>
-        Save and notify {ticked.length} {ticked.length === 1 ? "person" : "people"}
-      </button>
+      {/* The messages and the save button stay at the bottom of the screen while the page scrolls. */}
+      <div className="sheet-foot">
+        {clashes.length > 0 && (
+          <div className="strip warn">{clashes.map((c) => `${nameList(c.names)} ${c.names.length === 1 ? "is" : "are"} also on ${c.site} on this day.`).join(" ")}</div>
+        )}
+        {result === "saved" ? <div className="strip ok" role="status">Saved. The group has the message.</div>
+          : result ? <div className="form-error" role="alert">{result}</div> : null}
+        {/* With no change, a press must not post a second message to the group. */}
+        <button className="btn primary big" disabled={busy || !changed} onClick={save}>
+          Save and notify {ticked.length} {ticked.length === 1 ? "person" : "people"}
+        </button>
+      </div>
     </section>
   );
 }

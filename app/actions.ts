@@ -64,18 +64,21 @@ export async function addJob(form: FormData) {
   if (!Number.isInteger(count) || count < 1 || count > 12) throw new Error("Type a number of days from 1 to 12.");
   store().setPersonDays(id(form.get("person")), id(form.get("site")), workDays(first, count));
   rosterChanged();
-  redirect(`/planner?week=${day(form.get("week"))}`);
+  // "replace": the Back button of the browser does not open the form again.
+  redirect(`/planner?week=${day(form.get("week"))}`, "replace");
 }
 /** The planner form "Add leave". An empty date ends the leave. */
 export async function setLeave(form: FormData) {
   await requireOffice();
   const from = text(form, "leaveFrom");
   const until = text(form, "leaveUntil");
-  // The planner shows this error in the form.
-  if (isIsoDate(from) && isIsoDate(until) && until < from) redirect(`/planner?week=${day(form.get("week"))}&add=leave&error=dates`);
+  // The planner shows this error in the form, with the values that the user chose.
+  if (isIsoDate(from) && isIsoDate(until) && until < from) {
+    redirect(`/planner?week=${day(form.get("week"))}&add=leave&error=dates&person=${id(form.get("person"))}&from=${from}&until=${until}`, "replace");
+  }
   store().setLeave(id(form.get("person")), isIsoDate(from) ? from : "", isIsoDate(until) ? until : "");
   refresh();
-  redirect(`/planner?week=${day(form.get("week"))}`);
+  redirect(`/planner?week=${day(form.get("week"))}`, "replace");
 }
 export async function addCrew(memberIds: number[]) {
   await requireOffice();
@@ -140,13 +143,13 @@ export async function saveSite(_before: SiteFormState, form: FormData): Promise<
   if (editId) store().updateSite(id(editId), input);
   else store().addSite(input);
   refresh();
-  redirect(boardOf(form));
+  redirect(boardOf(form), "replace");
 }
 export async function archiveSite(form: FormData) {
   await requireOffice();
   store().archiveSite(id(form.get("id")));
   rosterChanged();
-  redirect(boardOf(form));
+  redirect(boardOf(form), "replace");
 }
 /** Puts an archived site back on the weeks. The page stays open. */
 export async function restoreSite(form: FormData) {

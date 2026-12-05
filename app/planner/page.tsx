@@ -61,7 +61,8 @@ function AutoMessages() {
   );
 }
 
-function Planner({ week, add, error }: { week: string; add?: string; error?: string }) {
+/** `kept` holds the values of the leave form that had an error, so the user does not type them again. */
+function Planner({ week, add, error, kept }: { week: string; add?: string; error?: string; kept: { person?: string; from?: string; until?: string } }) {
   const s = store();
   const days = [...weekDays(week), ...weekDays(addDays(week, 7))];
   const people = s.who();
@@ -70,7 +71,7 @@ function Planner({ week, add, error }: { week: string; add?: string; error?: str
   const person = (
     <div className="field">
       <label htmlFor="plan-person">Person</label>
-      <select id="plan-person" name="person" className="input" required>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <select id="plan-person" name="person" className="input" defaultValue={kept.person} required>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
     </div>
   );
   return (
@@ -107,11 +108,11 @@ function Planner({ week, add, error }: { week: string; add?: string; error?: str
             <div className="cols-2">
               <div className="field">
                 <label htmlFor="plan-from">First day of leave</label>
-                <input id="plan-from" name="leaveFrom" type="date" className="input" defaultValue={todayIso()} />
+                <input id="plan-from" name="leaveFrom" type="date" className="input" defaultValue={isIsoDate(kept.from) ? kept.from : todayIso()} />
               </div>
               <div className="field">
                 <label htmlFor="plan-until">Last day of leave</label>
-                <input id="plan-until" name="leaveUntil" type="date" className="input" />
+                <input id="plan-until" name="leaveUntil" type="date" className="input" defaultValue={isIsoDate(kept.until) ? kept.until : ""} />
               </div>
             </div>
             {error === "dates" && <div className="form-error" role="alert">The last day of the leave is before the first day. Change one of the dates.</div>}
@@ -126,8 +127,8 @@ function Planner({ week, add, error }: { week: string; add?: string; error?: str
   );
 }
 
-export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ week?: string; add?: string; error?: string }> }) {
-  const { week: asked, add, error } = await searchParams;
+export default async function PlannerPage({ searchParams }: { searchParams: Promise<{ week?: string; add?: string; error?: string; person?: string; from?: string; until?: string }> }) {
+  const { week: asked, add, error, ...kept } = await searchParams;
   const week = isIsoDate(asked) ? mondayOf(asked) : currentWeek();
   return (
     <OfficeShell
@@ -144,7 +145,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         </>
       }
     >
-      <Planner week={week} add={add} error={error} />
+      <Planner week={week} add={add} error={error} kept={kept} />
     </OfficeShell>
   );
 }

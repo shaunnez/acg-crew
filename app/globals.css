@@ -231,21 +231,14 @@ textarea.input { height: 120px; padding: 12px; }
 /* A long name goes to a second line. Then the label "On leave to Mon 14 Dec" fits on a screen that is 320px wide. */
 .sheet .check .who { flex-grow: 1; font-weight: 600; overflow-wrap: anywhere; }
 .sheet .check.off { color: var(--muted); }
-.sheet > .strip, .sheet > .form-error { margin-top: 4px; }
-/* The tabs above the phone board are 49px high: 48px and a 1px line. The board fills the rest of the screen. */
+/* The tabs above the phone board are 49px high: 48px and a 1px line. The board fills the rest of the screen, or more.
+   The page scrolls. The save button and its messages stay at the bottom of the screen. */
 .phone.fixed { min-height: calc(100dvh - 49px); }
-/* On a tall phone, the phone board fills the screen. Only the lists scroll, so the note and the save button stay in view.
-   On a short phone, the page scrolls and the save button stays at the bottom of the screen. */
-@media (min-height: 800px) {
-  .phone.fixed { height: calc(100dvh - 49px); min-height: 0; }
-  .phone.fixed .site-list { flex-shrink: 0; max-height: 34dvh; overflow-y: auto; margin-bottom: 16px; }
-  .phone.fixed .sheet { min-height: 0; }
-}
 .phone.fixed .site-list { margin-bottom: 16px; }
-.sheet > .btn.big { position: sticky; bottom: 12px; flex-shrink: 0; }
+.sheet-foot { position: sticky; bottom: 0; background: #fff; padding: 10px 0 12px; display: flex; flex-direction: column; gap: 8px; }
 /* The note box keeps its height when the sheet has little room. Only the list of people gets smaller. */
 .sheet > .input { flex-shrink: 0; }
-/* 6 people show, as in the design. The other people scroll. With many sites or with messages above the save button, the list gets smaller, down to 1 person. */
+/* 6 people show, as in the design. The other people scroll. */
 .sheet-list { flex: 0 1 auto; max-height: 294px; min-height: 48px; overflow-y: auto;
   /* A shadow at the top or the bottom shows that the list has more people in that direction. */
   background:
@@ -317,6 +310,8 @@ textarea.input { height: 120px; padding: 12px; }
 .status-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line-soft); }
 .status-row a { font-weight: 600; color: var(--ink); text-decoration: none; }
 .status-row a:hover { text-decoration: underline; }
+/* On a phone, the name is large enough for a finger. */
+@media (max-width: 767px) { .status-row { padding: 0; } .status-row a { flex-grow: 1; min-height: 44px; display: flex; align-items: center; } }
 .ok-text { color: #1f5a22; font-weight: 700; }
 .badge.problem { background: #fde2d8; color: var(--danger); }
 select.input { appearance: auto; }
