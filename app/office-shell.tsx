@@ -28,24 +28,27 @@ export function NoAccess() {
   );
 }
 
-/** Shows a page only on a device that opened the office link. With `active`, it adds the blue bar and the tabs. */
+/** Shows a page only on a device that opened the office link. It adds the blue bar and the tabs, so each page has a way to each other page. */
 export async function OfficeShell(props: {
-  /** The tab to mark. The setup pages are a card with no bar, so they do not set this. */
-  active?: "board" | "planner";
+  /** The tab to mark. "Send to WhatsApp group" is not a tab, so it does not set this. */
+  active?: "board" | "planner" | "sites" | "people" | "access";
   /** Set on the week board. Adds the week switch and the week buttons. */
   week?: string;
+  /** More controls for the right side of the bar. */
+  extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (!(await isOffice())) return <NoAccess />;
-  const { active, week, children } = props;
-  if (!active) return children;
+  const { active, week, extra, children } = props;
+  // The setup pages have their own main heading in the card.
+  const Title = active === "board" || active === "planner" ? "h1" : "div";
   return (
     <>
       {/* The phone board has its own top row, as in the design. */}
       <div className={week ? "desktop-only" : undefined}>
         <header className="bar">
           <div className="bar-group bar-left">
-            <h1>ACG roster</h1>
+            <Title className="brand">ACG roster</Title>
             {week && (
               <div className="week-switch">
                 <Link className="btn ghost icon" aria-label="Previous week" href={`/?week=${addDays(week, -7)}`}>&lsaquo;</Link>
@@ -63,8 +66,9 @@ export async function OfficeShell(props: {
               <Link className="btn amber" href={`/send?week=${week}`}>Send to WhatsApp group</Link>
             </div>
           )}
+          {extra && <div className="bar-group">{extra}</div>}
         </header>
-        <nav className="tabs">
+        <nav className="tabs" aria-label="Pages">
           {TABS.map((tab) => (
             <Link key={tab.key} href={tab.href} className={tab.key === active ? "active" : undefined}>{tab.label}</Link>
           ))}

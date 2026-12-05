@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { getDb, newToken } from "./db";
-import { addDays, assignmentKey, SITE_COLORS, type Assignment } from "./roster";
+import { addDays, assignmentKey, changeMessage, jobMessage, mondayOf, shortName, SITE_COLORS, type Assignment, type JobSite } from "./roster";
 
 export type Site = {
   id: number; name: string; address: string; work: string; firstDay: string; days: number;
@@ -12,7 +12,10 @@ export type SiteInput = { name: string } & Partial<Omit<Site, "id" | "name" | "c
 export type Person = { id: number; name: string; mobile: string; leaveUntil: string };
 export type Crew = { id: number; memberIds: number[] };
 export type Device = { id: number; token: string; label: string; createdAt: string };
-export type Message = { id: number; channel: "whatsapp" | "sms"; sentAt: string; body: string; image: string };
+/** `hasPicture` and `fromCrew` are 0 or 1. */
+export type Message = { id: number; channel: "whatsapp" | "sms"; sentAt: string; body: string; hasPicture: number; fromCrew: number };
+/** The job that a person was last told for a day, and the reply. */
+export type Notice = { personId: number; date: string; siteIds: number[]; status: "sent" | "confirmed" | "problem" };
 /** What the crew link may see. It has no mobile numbers. */
 export type CrewWeek = {
   weekStart: string;
@@ -23,6 +26,7 @@ export type CrewWeek = {
   lastSent: string[] | null;
 };
 
+const MESSAGE_COLUMNS = "id, channel, sent_at AS sentAt, body, picture IS NOT NULL AS hasPicture, from_crew AS fromCrew";
 const SITE_COLUMNS =
   "id, name, address, work, first_day AS firstDay, days, start_time AS startTime, shift, note, color, bring, contact";
 
@@ -33,6 +37,8 @@ export function makeStore(db: DatabaseSync) {
   const setting = (key: string) => all<{ value: string }>("SELECT value FROM settings WHERE key = ?", key)[0].value;
 
   function transaction<T>(work: () => T): T {
+    // A function in a transaction can call a different function that also uses one.
+    if (db.isTransaction) return work();
     db.exec("BEGIN");
     try {
       const result = work();
@@ -42,6 +48,30 @@ export function makeStore(db: DatabaseSync) {
       db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  const notices = (where: string, ...params: SQLInputValue[]) =>
+    all<{ personId: number; date: string; siteIds: string; status: Notice["status"] }>(
+      `SELECT person_id AS personId, date, site_ids AS siteIds, status FROM notices WHERE ${where} ORDER BY date, person_id`, ...params,
+    ).map((n): Notice => ({ ...n, siteIds: n.siteIds.split(",").filter(Boolean).map(Number) }));
+  const setNotice = (personId: number, date: string, sites: { id: number }[]) =>
+    run("INSERT OR REPLACE INTO notices VALUES (?, ?, ?, 'sent')", personId, date, sites.map((x) => x.id).join(","));
+  /** Records a message in the fake chat with one person. */
+  const tell = (personId: number, body: string, fromCrew = false) =>
+    void run("INSERT INTO messages (channel, sent_at, body, person_id, from_crew) VALUES ('whatsapp', ?, ?, ?, ?)", new Date().toISOString(), body, personId, fromCrew ? 1 : 0);
+  /** Each person, with the sites of that person on one day. */
+  function jobsOn(date: string) {
+    const onDay = store.assignments(mondayOf(date)).filter((a) => a.date === date);
+    const people = store.people();
+    const nameOf = new Map(people.map((p) => [p.id, p.name]));
+    const sites = store.sites();
+    return people.map((person) => ({
+      person,
+      sites: onDay.filter((a) => a.personId === person.id).map((a): JobSite & { id: number } => {
+        const { id, name, address, startTime, work, note } = sites.find((x) => x.id === a.siteId)!;
+        return { id, name, address, startTime, work, note, withNames: onDay.filter((o) => o.siteId === id && o.personId !== person.id).map((o) => nameOf.get(o.personId)!) };
+      }),
+    }));
   }
 
   const requireName = (name: string, what: string) => {
@@ -103,6 +133,7 @@ export function makeStore(db: DatabaseSync) {
       run("UPDATE people SET name = ?, mobile = ?, leave_until = ? WHERE id = ?", requireName(input.name, "person"), input.mobile.trim(), input.leaveUntil, id);
     },
     archivePerson: (id: number) => void run("UPDATE people SET archived = 1 WHERE id = ?", id),
+    setLeave: (id: number, leaveUntil: string) => void run("UPDATE people SET leave_until = ? WHERE id = ?", leaveUntil, id),
     /** Crews with their active members. The first member is the leading hand. */
     crews(): Crew[] {
       const rows = all<{ crewId: number; personId: number }>(
@@ -123,27 +154,43 @@ export function makeStore(db: DatabaseSync) {
     },
 
     // ----- the week -----
-    assignments(weekStart: string): Assignment[] {
+    /** The assignments of `weeks` weeks, from the Monday `weekStart`. */
+    assignments(weekStart: string, weeks = 1): Assignment[] {
       return all<Assignment>(
         `SELECT a.site_id AS siteId, a.person_id AS personId, a.date FROM assignments a
          JOIN sites s ON s.id = a.site_id AND s.archived = 0 JOIN people p ON p.id = a.person_id AND p.archived = 0
          WHERE a.date BETWEEN ? AND ? ORDER BY a.date, a.site_id, a.person_id`,
-        weekStart, addDays(weekStart, 5),
+        weekStart, addDays(weekStart, weeks * 7 - 2),
       );
     },
     assign: (siteId: number, personId: number, date: string) => void run("INSERT OR IGNORE INTO assignments VALUES (?, ?, ?)", siteId, personId, date),
     unassign: (siteId: number, personId: number, date: string) =>
       void run("DELETE FROM assignments WHERE site_id = ? AND person_id = ? AND date = ?", siteId, personId, date),
+    /** Puts one person on a site for these days. The person leaves all other sites on these days. Site 0 takes the person off. */
+    setPersonDays(personId: number, siteId: number, dates: string[]) {
+      transaction(() => {
+        for (const date of dates) {
+          run("DELETE FROM assignments WHERE person_id = ? AND date = ?", personId, date);
+          if (siteId > 0) store.assign(siteId, personId, date);
+        }
+      });
+    },
+    /** Each person gets the jobs of the other person on these days. */
+    swapDays(personA: number, personB: number, dates: string[]) {
+      transaction(() => {
+        for (const date of dates) {
+          // Person 0 does not exist. It holds the jobs of person A for a moment.
+          run("UPDATE assignments SET person_id = 0 WHERE person_id = ? AND date = ?", personA, date);
+          run("UPDATE assignments SET person_id = ? WHERE person_id = ? AND date = ?", personA, personB, date);
+          run("UPDATE assignments SET person_id = ? WHERE person_id = 0 AND date = ?", personB, date);
+        }
+      });
+    },
     /** Moves a crew: its people leave their other sites on that day and go to this site. */
     placeCrew(crewId: number, siteId: number, date: string) {
       const crew = store.crews().find((c) => c.id === crewId);
       if (!crew) throw new Error("That crew does not exist. Reload the page.");
-      transaction(() => {
-        for (const personId of crew.memberIds) {
-          run("DELETE FROM assignments WHERE person_id = ? AND date = ?", personId, date);
-          store.assign(siteId, personId, date);
-        }
-      });
+      transaction(() => crew.memberIds.forEach((personId) => store.setPersonDays(personId, siteId, [date])));
     },
     /** Makes the people on one site and day equal to the given list. */
     setSiteDay(siteId: number, date: string, personIds: number[]) {
@@ -170,15 +217,80 @@ export function makeStore(db: DatabaseSync) {
     },
 
     // ----- mock messages -----
-    /** Records a message in the fake chat. A WhatsApp message also records the week as it was sent. */
-    send(channel: Message["channel"], body: string, image = "", week = "") {
-      const snapshot = week ? JSON.stringify(store.assignments(week).map(assignmentKey)) : "";
-      run("INSERT INTO messages (channel, sent_at, body, image, week, snapshot) VALUES (?, ?, ?, ?, ?, ?)", channel, new Date().toISOString(), body, image, week, snapshot);
+    /** Records a message in the fake group chat. With `week`, it also records the week as it was sent. */
+    send(channel: Message["channel"], body: string, extra: { picture?: Uint8Array; week?: string } = {}) {
+      const snapshot = extra.week ? JSON.stringify(store.assignments(extra.week).map(assignmentKey)) : "";
+      run(
+        "INSERT INTO messages (channel, sent_at, body, picture, week, snapshot) VALUES (?, ?, ?, ?, ?, ?)",
+        channel, new Date().toISOString(), body, extra.picture ?? null, extra.week ?? "", snapshot,
+      );
     },
-    messages: () => all<Message>("SELECT id, channel, sent_at AS sentAt, body, image FROM messages ORDER BY id"),
+    /** The fake group chat. */
+    messages: () => all<Message>(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE person_id = 0 ORDER BY id`),
+    /** The picture of a message, as it was made at the time of the send. */
+    picture: (messageId: number) => all<{ picture: Uint8Array | null }>("SELECT picture FROM messages WHERE id = ?", messageId)[0]?.picture ?? null,
     lastSent(weekStart: string): string[] | null {
       const row = all<{ snapshot: string }>("SELECT snapshot FROM messages WHERE week = ? AND snapshot != '' ORDER BY id DESC LIMIT 1", weekStart)[0];
       return row ? (JSON.parse(row.snapshot) as string[]) : null;
+    },
+
+    // ----- automatic messages (mock) -----
+    /** The fake WhatsApp chat with one person. */
+    chat: (personId: number) => all<Message>(`SELECT ${MESSAGE_COLUMNS} FROM messages WHERE person_id = ? ORDER BY id`, personId),
+    notices: (date: string) => notices("date = ?", date),
+    /** The newest day that has job messages, or "". */
+    lastNoticeDay: () => all<{ date: string | null }>("SELECT MAX(date) AS date FROM notices")[0].date ?? "",
+    /**
+     * Sends the job for `date` to each person who is on a site and has a mobile number.
+     * A person who confirmed or reported a problem gets no second message. It gives the number of messages.
+     */
+    sendJobs(date: string): number {
+      return transaction(() => {
+        const told = new Map(store.notices(date).map((n) => [n.personId, n]));
+        let count = 0;
+        for (const { person, sites } of jobsOn(date)) {
+          const status = told.get(person.id)?.status ?? "sent";
+          if (sites.length === 0 || !person.mobile || status !== "sent") continue;
+          setNotice(person.id, date, sites);
+          tell(person.id, jobMessage(person.name, date, sites));
+          count += 1;
+        }
+        return count;
+      });
+    },
+    /** Call this after a change to the roster. On a day that has job messages, it tells the people whose job changed. */
+    syncNotices(today: string) {
+      const dates = all<{ date: string }>("SELECT DISTINCT date FROM notices WHERE date >= ?", today).map((r) => r.date);
+      if (dates.length === 0) return;
+      const siteName = new Map(all<{ id: number; name: string }>("SELECT id, name FROM sites").map((x) => [x.id, x.name]));
+      transaction(() => {
+        for (const date of dates) {
+          const told = new Map(store.notices(date).map((n) => [n.personId, n]));
+          for (const { person, sites } of jobsOn(date)) {
+            const before = told.get(person.id);
+            const same = before ? before.siteIds.join() === sites.map((x) => x.id).join() : sites.length === 0;
+            if (same || !person.mobile) continue;
+            setNotice(person.id, date, sites);
+            const names = (before?.siteIds ?? []).map((id) => siteName.get(id) ?? "");
+            tell(person.id, names.length > 0 ? changeMessage(date, sites, names) : jobMessage(person.name, date, sites));
+          }
+        }
+      });
+    },
+    /** Mock: a reply from the phone of this person. "1" confirms the next job. "2" reports a problem. */
+    reply(personId: number, text: string, today: string) {
+      const person = store.people().find((p) => p.id === personId);
+      if (!person) throw new Error("That person does not exist. Reload the page.");
+      transaction(() => {
+        tell(personId, text, true);
+        const answer = text.trim();
+        if (answer !== "1" && answer !== "2") return tell(personId, "Reply *1* to confirm. Reply *2* if you have a problem.");
+        const open = notices("person_id = ? AND date >= ? AND status = 'sent' AND site_ids != ''", personId, today)[0];
+        if (!open) return tell(personId, "You have no job to confirm now.");
+        run("UPDATE notices SET status = ? WHERE person_id = ? AND date = ?", answer === "1" ? "confirmed" : "problem", personId, open.date);
+        const where = jobsOn(open.date).find((j) => j.person.id === personId)!.sites.map((x) => shortName(x.name)).join(" and ");
+        tell(personId, answer === "1" ? `Thanks ${person.name}. You are confirmed for ${where}.` : `Thanks ${person.name}. The office will call you about ${where}.`);
+      });
     },
   };
   return store;

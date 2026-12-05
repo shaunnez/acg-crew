@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, changesSince, findClashes, isIsoDate, mondayOf, nextWorkDay, parseDay, weekDays } from "./roster";
+import { addDays, changesSince, findClashes, isIsoDate, mondayOf, nextWorkDay, parseDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays } from "./roster";
 
 describe("dates", () => {
   it("finds the Monday of a week", () => {
@@ -55,5 +55,54 @@ describe("a day typed as text", () => {
     expect(parseDay("14 jan", "2026-12-05")).toBe("2027-01-14");
     expect(parseDay("2026-12-09", "2026-12-05")).toBe("2026-12-09");
     expect(parseDay("soon", "2026-12-05")).toBe("");
+  });
+});
+
+describe("planner", () => {
+  const days = [...weekDays("2026-12-07"), ...weekDays("2026-12-14")];
+  const job = (siteId: number, date: string) => ({ siteId, personId: 1, date });
+
+  it("joins the days on one site into one bar, and stops a bar at the end of the week", () => {
+    const mine = [job(1, "2026-12-11"), job(1, "2026-12-12"), job(1, "2026-12-14"), job(2, "2026-12-15")];
+    expect(personBars(days, mine, "")).toEqual([
+      { start: 0, span: 4, kind: "free", siteId: 0 },
+      { start: 4, span: 2, kind: "site", siteId: 1 },
+      { start: 6, span: 1, kind: "site", siteId: 1 },
+      { start: 7, span: 1, kind: "site", siteId: 2 },
+      { start: 8, span: 4, kind: "free", siteId: 0 },
+    ]);
+  });
+  it("shows leave, and a day with 2 sites", () => {
+    const bars = personBars(days.slice(0, 3), [job(1, "2026-12-09"), job(2, "2026-12-09")], "2026-12-08");
+    expect(bars.map((b) => b.kind)).toEqual(["leave", "clash"]);
+  });
+  it("makes a short site name", () => {
+    expect(shortName("Dock St warehouse")).toBe("Dock St");
+    expect(shortName("Marina apartments")).toBe("Marina");
+    expect(shortName("Depot")).toBe("Depot");
+    expect(shortName("Site A")).toBe("Site A");
+  });
+  it("counts work days and skips Sunday", () => {
+    expect(workDays("2026-12-11", 3)).toEqual(["2026-12-11", "2026-12-12", "2026-12-14"]);
+    expect(workDays("2026-12-13", 1)).toEqual(["2026-12-14"]);
+  });
+});
+
+describe("automatic messages", () => {
+  const site = { name: "Dock St warehouse", address: "12 Dock St", startTime: "7:00 am", work: "Grinding", note: "Park at the rear gate.", withNames: ["Mike", "Tane"] };
+
+  it("tells a person the job for a day", () => {
+    const text = jobMessage("Josh", "2026-12-07", [site]);
+    expect(text).toContain("*Josh, your job for Mon 7 Dec:*");
+    expect(text).toContain("Start: *7:00 am*");
+    expect(text).toContain("With: Mike, Tane");
+    expect(text).toContain("Reply *1* to confirm. Reply *2* if you have a problem.");
+  });
+  it("tells a person the new site and the site that is not correct now", () => {
+    const marina = { ...site, name: "Marina apartments", startTime: "7:30 am", withNames: ["Aroha"] };
+    expect(changeMessage("2026-12-09", [marina], ["Dock St warehouse"])).toBe(
+      "*Change for Wed 9 Dec:*\nYou are now on *Marina apartments*, not Dock St.\nStart: *7:30 am*\nWith: Aroha\nReply *1* to confirm.",
+    );
+    expect(changeMessage("2026-12-09", [], ["Dock St warehouse"])).toContain("You are not on a site now.");
   });
 });

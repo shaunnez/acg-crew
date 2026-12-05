@@ -1,19 +1,11 @@
 import { ImageResponse } from "next/og";
-import { dayLabel, isIsoDate, longLabel, mondayOf, SITE_COLORS, todayIso, weekDays } from "@/lib/roster";
-import { store } from "@/lib/store";
+import { dayLabel, longLabel, SITE_COLORS, weekDays } from "@/lib/roster";
+import type { CrewWeek } from "@/lib/store";
 
 /** The picture for the WhatsApp group: the board with names. It has no mobile numbers. */
-export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
-  const s = store();
-  if (!s.canRead(token)) return new Response("This link does not work now. Ask the office for the new link.", { status: 404 });
-
-  const query = new URL(request.url).searchParams;
-  const asked = query.get("week");
-  const week = mondayOf(isIsoDate(asked) ? asked : todayIso());
-  const oneDay = query.get("day");
+export function weekPicture(data: CrewWeek, oneDay?: string | null): ImageResponse {
+  const week = data.weekStart;
   const days = oneDay && weekDays(week).includes(oneDay) ? [oneDay] : weekDays(week);
-  const data = s.crewWeek(week);
   const nameOf = new Map(data.people.map((p) => [p.id, p.name]));
   const names = (siteId: number, date: string) => data.assignments.filter((a) => a.siteId === siteId && a.date === date).map((a) => nameOf.get(a.personId) ?? "");
 
@@ -51,8 +43,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
                     background: cell.length > 0 ? SITE_COLORS[site.color].tint : "#EEEDE9", border: cell.length > 0 ? "0" : "1px dashed #A8A49C",
                   }}
                 >
-                  {cell.map((name) => (
-                    <div key={name} style={{ display: "flex", margin: 2, padding: "2px 8px", background: "#fff", borderRadius: 6, fontSize: 16, fontWeight: 700 }}>{name}</div>
+                  {cell.map((name, n) => (
+                    <div key={n} style={{ display: "flex", margin: 2, padding: "2px 8px", background: "#fff", borderRadius: 6, fontSize: 16, fontWeight: 700 }}>{name}</div>
                   ))}
                 </div>
               ))}
@@ -61,6 +53,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         </div>
       </div>
     ),
-    { width, height },
+    // The picture changes when the roster changes, and it stops when the link stops. A browser must not keep it.
+    { width, height, headers: { "Cache-Control": "private, no-store" } },
   );
 }

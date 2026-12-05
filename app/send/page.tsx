@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { origin } from "@/lib/auth";
-import { changesSince, dayLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, SITE_COLORS, todayIso, weekDays, type Change } from "@/lib/roster";
+import { changesSince, dayLabel, dayName, isIsoDate, longLabel, mondayOf, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, type Change } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { sendWeek } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -51,8 +51,7 @@ async function Send({ week, day }: { week: string; day?: string }) {
                 <div />
                 {days.map((d) => <div key={d}>{dayName(d)}</div>)}
                 {allSites.map((site) => [
-                  // A short name: the first 2 words, but not the full name. "Marina apartments" becomes "Marina".
-                  <div key={site.id}>{site.name.split(" ").slice(0, Math.max(1, Math.min(2, site.name.split(" ").length - 1))).join(" ")}</div>,
+                  <div key={site.id}>{shortName(site.name)}</div>,
                   ...days.map((d) => (
                     <div key={`${site.id}|${d}`} className="block" style={{ background: now.some((a) => a.siteId === site.id && a.date === d) ? SITE_COLORS[site.color].tint : undefined }} />
                   )),
@@ -77,6 +76,7 @@ async function Send({ week, day }: { week: string; day?: string }) {
               <button className="btn primary huge">Open WhatsApp</button>
             </form>
             <a className="btn" style={{ height: 48, fontSize: 15 }} href={picture} download={`roster-${day ?? week}.png`}>Save the picture only</a>
+            <Link className="btn" style={{ height: 48, fontSize: 15 }} href={`/?week=${week}`}>Back to the board</Link>
           </div>
         </section>
       </div>

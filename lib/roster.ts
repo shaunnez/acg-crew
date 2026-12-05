@@ -50,9 +50,14 @@ export function dayLabel(iso: string): string {
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()}`;
 }
 
+/** "7 Dec" */
+export function dateLabel(iso: string): string {
+  return `${utc(iso).getUTCDate()} ${MONTHS[utc(iso).getUTCMonth()]}`;
+}
+
 /** "Mon 7 Dec" */
 export function longLabel(iso: string): string {
-  return `${dayLabel(iso)} ${MONTHS[utc(iso).getUTCMonth()]}`;
+  return `${dayName(iso)} ${dateLabel(iso)}`;
 }
 
 /** Reads "Mon 7 Dec", "7 Dec" or "2026-12-07". Gives "" if it cannot read the text. */
@@ -110,4 +115,62 @@ export function changesSince(sent: string[], now: Assignment[]): Change[] {
   }
   for (const a of now) entry(a.personId, a.date).to.push(a.siteId);
   return [...byKey.values()].filter((c) => [...c.from].sort().join() !== [...c.to].sort().join());
+}
+
+/** A short site name: the first 2 words. If that is longer than 12 letters, the first word. "Marina apartments" becomes "Marina". */
+export function shortName(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const two = words.slice(0, 2).join(" ");
+  return two.length > 12 ? words[0] : two;
+}
+
+export const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+export type Bar = { start: number; span: number; kind: "site" | "clash" | "leave" | "free"; siteId: number };
+
+/** One row of the planner: runs of days with the same status. A run stops at the end of a week of 6 days. */
+export function personBars(days: string[], mine: Assignment[], leaveUntil: string): Bar[] {
+  const bars: Bar[] = [];
+  days.forEach((date, i) => {
+    const sites = mine.filter((a) => a.date === date).map((a) => a.siteId);
+    const kind = sites.length > 1 ? "clash" : sites.length === 1 ? "site" : date <= leaveUntil ? "leave" : "free";
+    const siteId = kind === "site" ? sites[0] : 0;
+    const last = bars[bars.length - 1];
+    if (last && i % 6 !== 0 && last.kind === kind && last.siteId === siteId) last.span += 1;
+    else bars.push({ start: i, span: 1, kind, siteId });
+  });
+  return bars;
+}
+
+/** `count` days with a roster, from `first`. It skips Sunday. */
+export function workDays(first: string, count: number): string[] {
+  const days = [utc(first).getUTCDay() === 0 ? addDays(first, 1) : first];
+  while (days.length < count) days.push(nextWorkDay(days[days.length - 1]));
+  return days;
+}
+
+// ----- automatic messages. In WhatsApp, *word* shows as bold. -----
+export type JobSite = { name: string; address: string; startTime: string; work: string; note: string; withNames: string[] };
+
+export function jobMessage(name: string, date: string, sites: JobSite[]): string {
+  const blocks = sites.map((s) =>
+    [
+      `*${s.name}*`, s.address, `Start: *${s.startTime}*`, s.work && `Job: ${s.work}`,
+      s.withNames.length > 0 && `With: ${s.withNames.join(", ")}`, s.note && `Note: ${s.note}`, s.address && mapLink(s.address),
+    ].filter(Boolean).join("\n"),
+  );
+  return [`*${name}, your job for ${longLabel(date)}:*`, ...blocks, "Reply *1* to confirm. Reply *2* if you have a problem."].join("\n");
+}
+
+/** `before` holds the names of the sites that the person was told before. */
+export function changeMessage(date: string, sites: JobSite[], before: string[]): string {
+  const head = `*Change for ${longLabel(date)}:*`;
+  if (sites.length === 0) return `${head}\nYou are not on a site now. You do not need to go to ${before.map(shortName).join(" or ")}.`;
+  const left = before.filter((name) => !sites.some((s) => s.name === name)).map(shortName);
+  return [
+    head,
+    `You are now on ${sites.map((s) => `*${s.name}*`).join(" and ")}${left.length > 0 ? `, not ${left.join(" or ")}` : ""}.`,
+    ...sites.map((s) => [`Start: *${s.startTime}*`, s.withNames.length > 0 && `With: ${s.withNames.join(", ")}`].filter(Boolean).join("\n")),
+    "Reply *1* to confirm.",
+  ].join("\n");
 }

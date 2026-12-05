@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { origin, requireOffice, signInDevice } from "@/lib/auth";
-import { isIsoDate, longLabel, parseDay, WORK_TYPES } from "@/lib/roster";
+import { isIsoDate, longLabel, mondayOf, parseDay, todayIso, workDays, WORK_TYPES } from "@/lib/roster";
 import { store, type SiteInput } from "@/lib/store";
+import { weekPicture } from "./week-picture";
 
 // Server actions are public endpoints. Each one checks the office cookie and its inputs.
 
@@ -20,12 +21,58 @@ function day(value: unknown): string {
 }
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const refresh = () => revalidatePath("/", "layout");
+/** Call this after a change to who is on which site. People who already have a job message for that day get a change message. */
+function rosterChanged() {
+  store().syncNotices(todayIso());
+  refresh();
+}
+/** A list of dates from the browser. One planner bar has 6 days or fewer. */
+function days(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 12) throw new Error("Those days are not valid. Reload the page.");
+  return value.map(day);
+}
 
 // ----- the week -----
 export async function placeCrew(crewId: number, siteId: number, date: string) {
   await requireOffice();
   store().placeCrew(id(crewId), id(siteId), day(date));
+  rosterChanged();
+}
+/** The desktop board: takes one person off one site on one day. */
+export async function takeOff(siteId: number, personId: number, date: string) {
+  await requireOffice();
+  store().unassign(id(siteId), id(personId), day(date));
+  rosterChanged();
+}
+/** The planner: puts one person on a site for these days. Site 0 takes the person off all sites on these days. */
+export async function setPersonDays(personId: number, siteId: number, dates: string[]) {
+  await requireOffice();
+  store().setPersonDays(id(personId), siteId === 0 ? 0 : id(siteId), days(dates));
+  rosterChanged();
+}
+/** The planner: 2 people swap their jobs on these days. */
+export async function swapDays(personA: number, personB: number, dates: string[]) {
+  await requireOffice();
+  store().swapDays(id(personA), id(personB), days(dates));
+  rosterChanged();
+}
+/** The planner form "Add job". */
+export async function addJob(form: FormData) {
+  await requireOffice();
+  const first = day(form.get("firstDay"));
+  const count = Number(form.get("days"));
+  if (!Number.isInteger(count) || count < 1 || count > 12) throw new Error("Type a number of days from 1 to 12.");
+  store().setPersonDays(id(form.get("person")), id(form.get("site")), workDays(first, count));
+  rosterChanged();
+  redirect(`/planner?week=${day(form.get("week"))}`);
+}
+/** The planner form "Add leave". An empty date ends the leave. */
+export async function setLeave(form: FormData) {
+  await requireOffice();
+  const until = text(form, "leaveUntil");
+  store().setLeave(id(form.get("person")), isIsoDate(until) ? until : "");
   refresh();
+  redirect(`/planner?week=${day(form.get("week"))}`);
 }
 export async function addCrew(memberIds: number[]) {
   await requireOffice();
@@ -35,7 +82,7 @@ export async function addCrew(memberIds: number[]) {
 export async function copyLastWeek(form: FormData) {
   await requireOffice();
   store().copyLastWeek(day(form.get("week")));
-  refresh();
+  rosterChanged();
 }
 /** The phone screen: sets the crew for one site and day, saves the note, and posts a mock notice. */
 export async function saveSiteDay(siteId: number, date: string, personIds: number[], note: string) {
@@ -48,7 +95,7 @@ export async function saveSiteDay(siteId: number, date: string, personIds: numbe
   s.updateSite(site.id, { name: site.name, note: note.trim() });
   const names = s.people().filter((p) => ids.includes(p.id)).map((p) => p.name).join(", ") || "nobody";
   s.send("whatsapp", `${site.name}, ${longLabel(date)}, ${site.startTime} start: ${names}.${note.trim() ? ` Note: ${note.trim()}` : ""}`);
-  refresh();
+  rosterChanged();
 }
 
 // ----- sites -----
@@ -80,7 +127,7 @@ export async function saveSite(form: FormData) {
 export async function archiveSite(form: FormData) {
   await requireOffice();
   store().archiveSite(id(form.get("id")));
-  refresh();
+  rosterChanged();
   redirect("/");
 }
 
@@ -105,7 +152,7 @@ export async function savePerson(form: FormData) {
 export async function archivePerson(form: FormData) {
   await requireOffice();
   store().archivePerson(id(form.get("id")));
-  refresh();
+  rosterChanged();
 }
 
 // ----- sending (mock) and access -----
@@ -114,11 +161,11 @@ export async function sendWeek(form: FormData) {
   await requireOffice();
   const week = day(form.get("week"));
   const oneDay = text(form, "day");
-  const crew = store().tokens().crew;
+  const s = store();
   const what = isIsoDate(oneDay) ? longLabel(oneDay) : `the week of ${longLabel(week)}`;
-  // Only the query of the picture address. The chat page adds the crew link that works at that time.
-  const image = `?week=${week}${isIsoDate(oneDay) ? `&day=${oneDay}` : ""}`;
-  store().send("whatsapp", `Roster for ${what}.\nTap for the latest version: ${await origin()}/c/${crew}?week=${week}`, image, week);
+  // The message keeps the picture as it is now. A later change to the roster does not change a sent picture.
+  const picture = new Uint8Array(await weekPicture(s.crewWeek(mondayOf(week)), oneDay).arrayBuffer());
+  s.send("whatsapp", `Roster for ${what}.\nTap for the latest version: ${await origin()}/c/${s.tokens().crew}?week=${week}`, { picture, week });
   redirect("/mock-whatsapp");
 }
 /** Mock: records a text message. The real app sends an SMS here. */
@@ -128,6 +175,20 @@ export async function textOfficeLink(form: FormData) {
   if (!mobile) throw new Error("Type a mobile number.");
   store().send("sms", `To ${mobile}: Open this link one time to change the ACG roster: ${await origin()}/o/${store().tokens().office}`);
   redirect("/mock-whatsapp");
+}
+/** Mock: sends the job for one day to each person, or sends it again to the people with no reply. The real app does this at 5:00 pm. */
+export async function sendJobs(form: FormData) {
+  await requireOffice();
+  store().sendJobs(day(form.get("date")));
+  refresh();
+}
+/** Mock: a reply that is typed in the fake chat of one person. The real app gets the reply from WhatsApp. */
+export async function replyAs(form: FormData) {
+  await requireOffice();
+  const reply = text(form, "text");
+  if (!reply) throw new Error("Type a message.");
+  store().reply(id(form.get("person")), reply.slice(0, 500), todayIso());
+  refresh();
 }
 export async function removeDevice(form: FormData) {
   await requireOffice();

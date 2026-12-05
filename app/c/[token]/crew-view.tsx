@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { changesSince, dayLabel, dayName, longLabel, SITE_COLORS, type Assignment } from "@/lib/roster";
+import { changesSince, dayLabel, dayName, longLabel, mapLink, SITE_COLORS, type Assignment } from "@/lib/roster";
 import type { CrewWeek } from "@/lib/store";
 
 // The phone remembers the picked name and "Got it". The server gets nothing from this page.
@@ -16,7 +16,6 @@ function useStored(key: string): [string, (value: string) => void] {
   return [value, (next) => { localStorage.setItem(key, next); listeners.forEach((l) => l()); }];
 }
 
-const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 const twoLines = (date: string) => <>{dayName(date)}<br />{dayLabel(date).split(" ")[1]}</>;
 
 export function CrewView({ week, days, today }: { week: CrewWeek; days: string[]; today: string }) {

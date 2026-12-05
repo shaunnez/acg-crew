@@ -40,7 +40,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 
 /* Office shell */
 .bar { background: var(--blue); color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
-.bar h1 { font-size: 22px; }
+.bar .brand { margin: 0; font-family: var(--font-grotesk), sans-serif; font-weight: 700; font-size: 22px; }
 .bar-group { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bar-left { gap: 20px; }
 .week-switch { display: flex; gap: 8px; align-items: center; }
@@ -79,6 +79,9 @@ button:disabled { cursor: default; opacity: 0.6; }
 .chip.crew { background: var(--blue-tint); border-color: var(--blue-line); }
 .chip.plain { background: var(--ground); }
 .chip.leave { background: var(--ground); border: 1px dashed var(--muted); color: var(--muted); }
+.chip.chosen { outline: 2px solid var(--ink); }
+button.chip { cursor: pointer; }
+.put.off { background: #fff; border: 1px solid var(--danger); color: var(--danger); }
 .put { height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--blue); color: #fff; font-weight: 700; font-size: 13px; }
 .tray { background: #fff; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }
 .tray .title { font-weight: 700; font-size: 14px; }
@@ -193,7 +196,13 @@ textarea.input { height: 120px; padding: 12px; }
 .phone.fixed .site-list { flex-shrink: 0; max-height: 34dvh; overflow-y: auto; margin-bottom: 16px; }
 .phone.fixed .sheet { min-height: 0; }
 /* 6 people show, as in the design. The other people scroll. */
-.sheet-list { flex: 0 1 auto; max-height: 294px; min-height: 96px; overflow-y: auto; }
+.sheet-list { flex: 0 1 auto; max-height: 294px; min-height: 96px; overflow-y: auto;
+  /* A shadow at the top or the bottom shows that the list has more people in that direction. */
+  background:
+    linear-gradient(#fff 40%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, #fff 60%) bottom / 100% 28px no-repeat local,
+    linear-gradient(rgba(26, 28, 30, 0.22), transparent) top / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, rgba(26, 28, 30, 0.22)) bottom / 100% 10px no-repeat scroll; }
 .sheet-list .check:first-child { border-top: 1px solid var(--line-soft); }
 .mini { display: grid; gap: 4px; font-size: 11px; font-weight: 600; }
 .mini .block { height: 22px; border-radius: 4px; }
@@ -202,6 +211,13 @@ textarea.input { height: 120px; padding: 12px; }
 .bubble { align-self: flex-start; max-width: 340px; background: #fff; border-radius: 4px 14px 14px 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 .bubble img { width: 100%; height: auto; border-radius: 6px; }
 .bubble .time { align-self: flex-end; font-size: 12px; color: var(--muted); }
+.chat-item { display: flex; flex-direction: column; gap: 8px; }
+.bubble.mine { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 14px 4px 14px 14px; padding: 10px 14px; flex-direction: row; gap: 10px; align-items: baseline; }
+.bubble.mine .time { color: #c9c6bf; }
+.chat-send { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 12px; display: flex; gap: 8px; }
+.chat-send input { flex-grow: 1; min-width: 0; height: 44px; border-radius: 22px; border: 1px solid var(--edge); padding: 0 16px; font-size: 16px; }
+.chat-send button { height: 44px; padding: 0 18px; border-radius: 22px; border: 0; background: var(--blue); color: #fff; font-weight: 700; font-size: 14px; }
+.phone-head .back { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 600; }
 .chat-day { align-self: center; background: var(--line); border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
 
 .desktop-only { display: block; }
@@ -215,3 +231,29 @@ textarea.input { height: 120px; padding: 12px; }
 .btn.huge { height: 56px; font-size: 17px; }
 .day-switch .btn { border-color: #c9c6bf; }
 .site-pick { font: inherit; color: inherit; }
+
+/* Planner: two weeks by person */
+.page.planner { flex-direction: row; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.plan-main { flex: 999 1 640px; min-width: 0; background: #fff; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.plan-side { flex: 1 1 280px; min-width: 0; background: #fff; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.plan-side h2, .plan-main h2 { font-size: 18px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-weight: 600; font-size: 13px; }
+.legend > span { display: flex; gap: 6px; align-items: center; }
+.plan-grid { min-width: 720px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+/* The name column is 70px and the gap is 4px. `NAME_WIDTH` in planner-grid.tsx is the sum. */
+.plan-row { display: grid; grid-template-columns: 70px repeat(12, minmax(0, 1fr)); gap: 4px; min-height: 36px; align-items: stretch; }
+.plan-row.head { min-height: 0; color: var(--muted); text-align: center; padding-bottom: 4px; }
+.plan-row .who { font-size: 14px; align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-bar { position: relative; border-radius: 6px; padding: 10px; overflow: hidden; white-space: nowrap; cursor: grab; }
+.plan-bar.on { outline: 2px solid var(--ink); }
+.plan-bar.free { border: 1px dashed #a8a49c; padding: 9px; color: var(--muted); cursor: default; }
+.plan-bar.leave { background: var(--muted); color: #fff; cursor: default; }
+.plan-bar.clash { background: var(--amber); border: 2px solid var(--warn-line); padding: 8px; cursor: default; }
+.grip { position: absolute; top: 0; right: 0; bottom: 0; width: 12px; border-radius: 0 6px 6px 0; background: rgba(26, 28, 30, 0.16); cursor: ew-resize; }
+.plan-tools { background: var(--ground); }
+.status-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line-soft); }
+.status-row a { font-weight: 600; color: var(--ink); text-decoration: none; }
+.status-row a:hover { text-decoration: underline; }
+.ok-text { color: #1f5a22; font-weight: 700; }
+.badge.problem { background: #fde2d8; color: var(--danger); }
+select.input { appearance: auto; }

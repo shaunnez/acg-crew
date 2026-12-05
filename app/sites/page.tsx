@@ -65,5 +65,5 @@ function Sites({ editId }: { editId: number }) {
 
 export default async function SitesPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const editId = Number((await searchParams).edit);
-  return <OfficeShell><Sites editId={editId} /></OfficeShell>;
+  return <OfficeShell active="sites"><Sites editId={editId} /></OfficeShell>;
 }

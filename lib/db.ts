@@ -24,10 +24,18 @@ CREATE TABLE IF NOT EXISTS assignments (
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS devices (
   id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, label TEXT NOT NULL, created_at TEXT NOT NULL);
+-- person_id 0 is the group chat. Other values are the chat with that person. from_crew 1 is a reply from the person.
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY, channel TEXT NOT NULL, sent_at TEXT NOT NULL, body TEXT NOT NULL,
-  image TEXT NOT NULL DEFAULT '', week TEXT NOT NULL DEFAULT '', snapshot TEXT NOT NULL DEFAULT '');
+  picture BLOB, week TEXT NOT NULL DEFAULT '', snapshot TEXT NOT NULL DEFAULT '',
+  person_id INTEGER NOT NULL DEFAULT 0, from_crew INTEGER NOT NULL DEFAULT 0);
+-- The job that each person was last told for a day, and the reply. status: sent, confirmed, problem.
+CREATE TABLE IF NOT EXISTS notices (
+  person_id INTEGER NOT NULL, date TEXT NOT NULL, site_ids TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (person_id, date));
 `;
+
+/** Change this number when the tables change. */
+const SCHEMA_VERSION = 2;
 
 /** Fake data for local use. No real people and no real numbers. */
 function seed(db: DatabaseSync) {
@@ -69,7 +77,13 @@ function seed(db: DatabaseSync) {
 export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
+  const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+  const hasTables = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'people'").get() !== undefined;
+  if (hasTables && version !== SCHEMA_VERSION) {
+    throw new Error(`The database file "${path}" is from a different version of the app. Stop the app, delete the file, and start the app again.`);
+  }
   db.exec(SCHEMA);
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   const setToken = db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)");
   setToken.run("crew_token", newToken());
   setToken.run("office_token", newToken());

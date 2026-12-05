@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { dayLabel, dayName, findClashes, SITE_COLORS, type Assignment } from "@/lib/roster";
 import type { Crew, Site } from "@/lib/store";
-import { addCrew, placeCrew } from "./actions";
+import { addCrew, placeCrew, takeOff } from "./actions";
 
 export type BoardData = {
   days: string[];
@@ -15,7 +15,8 @@ export type BoardData = {
   crews: Crew[];
   assignments: Assignment[];
 };
-type Chip = { key: string; label: string; look: "normal" | "hit" | "dim" | "clash" | "crew" };
+/** `personId` is 0 for a crew chip. */
+type Chip = { key: string; label: string; personId: number; look: "normal" | "hit" | "dim" | "clash" | "crew" };
 
 export function Board({ days, initialDay, sites, people, crews, assignments }: BoardData) {
   const [query, setQuery] = useState("");
@@ -25,6 +26,8 @@ export function Board({ days, initialDay, sites, people, crews, assignments }: B
   const [day, setDay] = useState(initialDay);
   const [adding, setAdding] = useState(false);
   const [ticked, setTicked] = useState<number[]>([]);
+  /** The name chip that is selected, as "site|date|person", or "". */
+  const [chosen, setChosen] = useState("");
   const [busy, startTransition] = useTransition();
 
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
@@ -43,12 +46,12 @@ export function Board({ days, initialDay, sites, people, crews, assignments }: B
       for (const c of crews) {
         if (!c.memberIds.every((m) => left.includes(m))) continue;
         left = left.filter((m) => !c.memberIds.includes(m));
-        chips.push({ key: `c${c.id}`, label: `${crewLabel(c)} · ${c.memberIds.length}`, look: c.memberIds.some(hits) ? "hit" : q ? "dim" : "crew" });
+        chips.push({ key: `c${c.id}`, personId: 0, label: `${crewLabel(c)} · ${c.memberIds.length}`, look: c.memberIds.some(hits) ? "hit" : q ? "dim" : "crew" });
       }
     }
     for (const personId of left) {
       const clash = inClash.has(`${date}|${personId}`);
-      chips.push({ key: `p${personId}`, label: `${nameOf.get(personId)}${clash ? " !" : ""}`, look: hits(personId) ? "hit" : q ? "dim" : clash ? "clash" : "normal" });
+      chips.push({ key: `p${personId}`, personId, label: `${nameOf.get(personId)}${clash ? " !" : ""}`, look: hits(personId) ? "hit" : q ? "dim" : clash ? "clash" : "normal" });
     }
     return chips;
   }
@@ -123,7 +126,20 @@ export function Board({ days, initialDay, sites, people, crews, assignments }: B
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => drop(e, site.id, date)}
                   >
-                    {chips.map((chip) => <span key={chip.key} className={`chip ${chip.look}`}>{chip.label}</span>)}
+                    {chips.map((chip) => {
+                      if (chip.personId === 0) return <span key={chip.key} className={`chip ${chip.look}`}>{chip.label}</span>;
+                      const id = `${site.id}|${date}|${chip.personId}`;
+                      return (
+                        <Fragment key={chip.key}>
+                          <button className={`chip ${chip.look}${chosen === id ? " chosen" : ""}`} aria-pressed={chosen === id} onClick={() => setChosen(chosen === id ? "" : id)}>{chip.label}</button>
+                          {chosen === id && (
+                            <button className="put off" onClick={() => { setChosen(""); startTransition(() => takeOff(site.id, chip.personId, date)); }}>
+                              Take {nameOf.get(chip.personId)} off
+                            </button>
+                          )}
+                        </Fragment>
+                      );
+                    })}
                     {picked > 0 && <button className="put" onClick={() => put(picked, site.id, date)}>Put here</button>}
                   </div>
                 );
@@ -149,7 +165,7 @@ export function Board({ days, initialDay, sites, people, crews, assignments }: B
         ))}
         <button className="btn" onClick={() => { setAdding(!adding); setTicked([]); }}>New crew</button>
         <span className="hint">
-          {pickedCrew ? `${crewLabel(pickedCrew)} is picked. Press "Put here" on a site and day.` : 'Drag a crew to a site and day. Or click a crew, then press "Put here".'}
+          {pickedCrew ? `${crewLabel(pickedCrew)} is picked. Press "Put here" on a site and day.` : 'Drag a crew to a site and day. Or click a crew, then press "Put here". To take one person off, click the name.'}
         </span>
         {adding && (
           <div className="new-crew">

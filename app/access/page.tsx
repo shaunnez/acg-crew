@@ -68,5 +68,5 @@ async function Access() {
 }
 
 export default function AccessPage() {
-  return <OfficeShell><Access /></OfficeShell>;
+  return <OfficeShell active="access"><Access /></OfficeShell>;
 }

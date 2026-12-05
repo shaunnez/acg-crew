@@ -15,5 +15,5 @@ function People() {
 }
 
 export default function PeoplePage() {
-  return <OfficeShell><People /></OfficeShell>;
+  return <OfficeShell active="people"><People /></OfficeShell>;
 }
