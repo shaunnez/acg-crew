@@ -1,9 +1,67 @@
 # ACG roster
 
-A roster board for a concrete grinding crew. It replaces the whiteboard photo.
-All data is fake. The database is the local file `data/roster.db`. WhatsApp and text messages are mocked.
+A roster board for a concrete grinding company with about 15 people. It replaces the whiteboard photo that the office sent to the WhatsApp group.
 
-## Run it
+- Live site: https://roster-production-4a61407d.up.railway.app
+- The live site has fake people and fake sites for now.
+- The page "Help" in the app has the guide below, with the same steps.
+
+## How the site works
+
+The roster shows who is on which site on each day. The office makes the roster. The crew can only look at it.
+
+There are two links. There are no passwords and no accounts.
+
+| Link | Who it is for | What it can do |
+| --- | --- | --- |
+| Office link | The people who make the roster | Change the roster |
+| Crew link | The WhatsApp group | Look at the roster |
+
+### Set up, one time
+
+1. Open "People". Add each person with a name and a mobile number.
+2. Open "Sites". Add each site with a name, an address and a first day.
+3. Open "Settings". Tick the days that the team works.
+
+### Make the roster
+
+1. Open "Week by site" on a computer.
+2. Drag a name from the list "People" to a site and a day.
+3. To move a person, drag the name to a different site or a different day.
+4. To take a person off a site, click the name there. Then press "Take … off".
+5. If this week is almost the same as last week, press "Copy last week".
+
+While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day. A drop on a red box changes nothing, and a message gives the reason.
+
+On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify".
+
+### Send the roster to the crew
+
+1. Press "Send to WhatsApp group".
+2. Choose "Full week" or "Tomorrow only".
+3. Press "Open WhatsApp". WhatsApp opens with the message and the crew link.
+4. Pick the crew group. Press send.
+
+The crew link always shows the latest roster. Each person can pick a name to see only their own jobs.
+
+### Keep the links safe
+
+The page "Who can use it" shows the crew link and the devices that can change the roster.
+"Remove" stops one device. "Make new links" stops the old links and signs out all other devices.
+
+## What is real and what is a test
+
+| Part | State |
+| --- | --- |
+| The roster, the sites, the people, leave | Real. The data is in one database file. |
+| "Open WhatsApp" on the send page | Real. It opens WhatsApp with the message. The user picks the group. |
+| The job messages to each person at 5:00 pm | Test. No message goes to a phone. The fake chat pages show the messages. |
+| "Text the link" on "Who can use it" | Test. No text message goes out. A test page shows the message with the link. |
+| "Save and notify" on a phone | It saves the roster. The notice goes only to the fake group chat. |
+
+Real job messages need the WhatsApp API of Meta, with a Meta business account for the company. That work is not started.
+
+## Run it on your computer
 
 Use Node 22 (22.16 or later). The file `.nvmrc` has the version.
 
@@ -17,15 +75,55 @@ npm run dev
 
 Open http://localhost:3000. Press "Local test: open the office link". Type a name, then press "Yes, use this device". The first button shows only in development.
 
-To use a phone on the same Wi-Fi, open the "Network" address that `npm run dev` prints, for example `http://192.168.4.134:3000`.
+To use a phone on the same Wi-Fi, open the "Network" address that `npm run dev` prints, for example `http://192.168.1.20:3000`.
 If the address of the computer changes, start the app again. `next.config.ts` reads the address at the start.
 
 To start again with new fake data, stop the app and delete `data/roster.db`.
-If the app says that the database is from a different version, do the same.
+
+## Hosting on Railway
+
+The live site is the service `roster` in the Railway project `acg-roster`.
+
+- Railway builds and deploys each push to the branch `main` of `shaunnez/acg-crew`.
+- The volume `roster-data` is mounted at `/app/data`. The database file is on that volume, so a deploy does not erase the roster.
+- The service has one instance. Do not add a second instance: the database is one file.
+
+| Variable | Value on Railway |
+| --- | --- |
+| `ROSTER_DB` | `/app/data/roster.db` |
+| `ROSTER_SEED` | `1`: an empty database gets fake data |
+| `APP_ORIGIN` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` |
+| `PORT` | `8080` |
+
+### Get the first office link
+
+A new database has no office device. Then the server prints this line in the deploy log each time it starts:
+
+```text
+No device can change the roster yet. Open this link one time: https://…/o/…
+```
+
+Open that link, type a name and press "Yes, use this device". After that, the line does not show again.
+
+### Start with real data
+
+This erases the fake roster. Do it one time, before the company uses the site.
+
+1. In Railway, set `ROSTER_SEED` to `0`.
+2. Delete the volume `roster-data`. Add a new volume at `/app/data`.
+3. Deploy the service again.
+4. Read the deploy log for the new office link.
+5. Add the real people and the real sites.
+
+### Limits to know
+
+- The app has no database migrations. If `SCHEMA_VERSION` in `lib/db.ts` changes, the app refuses the old file. Plan how to move the data before you change the tables.
+- A person who has the office link can change the roster. Send it only to the people who make the roster.
+- Set up volume backups in Railway before the company uses the site with real data.
 
 ## Access, with no passwords
 
-- Office link `/o/<token>`: asks for your name and one question, then keeps the device signed in. It can change data. The name shows in the list of devices.
+- Office link `/o/<token>`: asks for a name and one question, then keeps the device signed in. It can change data. The name shows in the list of devices.
 - Crew link `/c/<token>`: shows the roster. It cannot change data and it shows no mobile numbers.
 - "Make new links" on the "Who can use it" page stops the old links and signs out all other devices.
 - "Remove" of one device also makes a new office link. The other devices stay signed in.
@@ -34,24 +132,18 @@ If the app says that the database is from a different version, do the same.
 
 | Page | Path |
 | --- | --- |
-| Week by site (phone: assign crew) | `/` |
-| Two weeks by person, with the automatic job messages | `/planner` |
-| Days on site: planned days and days with a crew | `/days` |
+| Week by site (phone: one day, with a tick list) | `/` |
+| Two weeks by person, with the automatic job messages (test) | `/planner` |
+| Days on site: planned days and days with people | `/days` |
 | Sites | `/sites` |
 | People | `/people` |
-| Send to WhatsApp group (mock) | `/send` |
+| Send to WhatsApp group | `/send` |
 | Who can use it | `/access` |
 | Settings: the work days of the week | `/settings` |
+| Help | `/help` |
 | Crew link | `/c/<token>` |
 | Fake group chat | `/mock-whatsapp` |
 | Fake chat with one person | `/mock-whatsapp/<person id>` |
-
-## Automatic job messages (mock)
-
-At 5:00 pm Auckland time, each person on a site the next day gets the job in a fake WhatsApp chat.
-A reply of `1` confirms. A reply of `2` reports a problem. The planner shows the reply of each person.
-If the roster changes for a day that has messages, only the people whose job changed get a new message.
-The clock starts with the server (`instrumentation.ts`). The button "Send these messages now" on the planner does the same at once.
 
 ## Settings (environment variables)
 
@@ -59,9 +151,9 @@ The clock starts with the server (`instrumentation.ts`). The button "Send these 
 | --- | --- |
 | `ROSTER_DB` | The path of the database file. Default: `data/roster.db` in the start folder. |
 | `ROSTER_SEED` | `1` makes fake data in an empty database. `0` makes none. Default: fake data in development, none in production. |
-| `APP_ORIGIN` | The public address, for example `https://roster.example.co.nz`. Set it behind a proxy, so the links in messages are correct. |
+| `APP_ORIGIN` | The public address, for example `https://roster.example.co.nz`. The links in messages and in the log start with it. |
 
-All dates and times use the Auckland time zone.
+All dates and times use the Auckland time zone. The time zone of the server makes no difference.
 
 ## Checks
 
@@ -78,3 +170,13 @@ This runs the type check, the lint, and the unit tests. `npm run build` makes a 
 - `lib/auth.ts`: the office cookie.
 - `lib/auto.ts`: the clock for the automatic job messages.
 - `app/actions.ts`: the actions that change data. Each one gets the data from `officeStore` in `lib/auth.ts`, which checks the office cookie. `lib/actions.test.ts` proves this for each action.
+- `app/board.tsx`: the week board for a computer, with the drag and drop.
+- `app/phone-board.tsx`: the week board for a phone.
+- `app/help/page.tsx`: the guide for the office.
+- `report/`: pictures from the first design check. The app does not use them.
+
+## Not done yet
+
+- Drag and drop on a phone. The week board uses HTML5 drag and drop, which does not work with touch.
+- Real WhatsApp messages to each person.
+- A real text message for the office link.
