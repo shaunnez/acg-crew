@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS, contrast, personColor } from "./roster";
+import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS, contrast, personColor, waLink, waNumber } from "./roster";
 
 /** Monday to Saturday. */
 const SIX = DEFAULT_WORK_DAYS;
@@ -199,5 +199,23 @@ describe("the colour of a person", () => {
   });
   it("knows the contrast of black and white", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21);
+  });
+});
+
+describe("the WhatsApp link", () => {
+  it("makes a New Zealand number international", () => {
+    expect(waNumber("021 555 0101")).toBe("64215550101");
+    expect(waNumber("+64 21 555 0101")).toBe("64215550101");
+    expect(waNumber("(021) 555-0101")).toBe("64215550101");
+    expect(waNumber("+61 400 000 000")).toBe("61400000000");
+  });
+  it("refuses text that is not a mobile number", () => {
+    expect(waNumber("")).toBe("");
+    expect(waNumber("021 555")).toBe("");
+    expect(waNumber("call Sam")).toBe("");
+  });
+  it("puts the number and the message in the address", () => {
+    expect(waLink("Hi there", "64215550101")).toBe("https://wa.me/64215550101?text=Hi%20there");
+    expect(waLink("Hi")).toBe("https://wa.me/?text=Hi");
   });
 });

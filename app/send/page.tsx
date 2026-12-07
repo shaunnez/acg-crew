@@ -4,6 +4,7 @@ import { origin } from "@/lib/auth";
 import { changesSince, clashText, dayLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, weekMessage, type Change } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { OfficeShell } from "../office-shell";
+import { PictureButton } from "./picture-button";
 import { WhatsAppButton } from "./whatsapp-button";
 
 export const metadata: Metadata = { title: "Send to WhatsApp group · ACG roster" };
@@ -52,7 +53,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
           <div className="preview">
             <div className="shot">
               <div style={{ fontWeight: 700, fontSize: 13 }}>Roster · {day ? longLabel(day) : `week of ${longLabel(week)}`}</div>
-              {/* A small sketch of the picture. "Save the picture only" gives the real picture. */}
+              {/* A small sketch of the picture. The picture button gives the real picture. */}
               <div className="mini" style={{ gridTemplateColumns: `96px repeat(${days.length}, minmax(0, 1fr))` }}>
                 <div />
                 {/* A narrow phone shows only the first letter of the day. */}
@@ -64,7 +65,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
                   )),
                 ])}
               </div>
-              <div className="muted" style={{ fontSize: 12 }}>The picture of the full board. To send it too, press &quot;Save the picture only&quot;. Then attach it in WhatsApp.</div>
+              <div className="muted" style={{ fontSize: 12 }}>The picture of the full board. To send it too, use the picture button below &quot;Open WhatsApp&quot;.</div>
             </div>
             <div className="pre">
               {weekMessage(week, day)}<a href={`/c/${crew}?week=${week}`} style={{ fontWeight: 600, textDecoration: "none" }}>{link}</a>
@@ -85,7 +86,8 @@ async function Send({ board, day }: { board: string; day?: string }) {
           {clash && <div className="strip warn"><strong>Clash:</strong><span>{clash}</span></div>}
           <div className="stack push">
             <WhatsAppButton text={`${weekMessage(week, day)}${link}`} week={week} day={day} />
-            <a className="btn mid" href={picture} download={`roster-${day ?? week}.png`}>Save the picture only</a>
+            {/* The key makes a new button for a new picture. So a press cannot send the picture of the other choice. */}
+            <PictureButton key={picture} href={picture} name={`roster-${day ?? week}.png`} />
             <Link className="btn mid" href={`/?week=${board}`}>Back to the board</Link>
           </div>
         </section>

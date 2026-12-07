@@ -34,7 +34,7 @@ A roster board for a concrete grinding company with about 15 people. Next.js 16 
 
 ## What is a test
 
-The job messages to each person, "Text the link", and the notice of "Save and notify" go only to the fake chat pages under `/mock-whatsapp`. "Open WhatsApp" on `/send` is real: it opens `wa.me` with the message.
+The job messages to each person go only to the fake chat pages under `/mock-whatsapp`. Each "Open WhatsApp" button is real: it opens `wa.me` with the message. "Send the picture" is real: it opens the share window of the phone with the picture.
 
 ## Git and deploy
 

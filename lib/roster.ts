@@ -232,6 +232,17 @@ export function shortName(name: string): string {
 }
 
 export const mapLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+/**
+ * A mobile number as a WhatsApp link needs it: only digits, with the country code first.
+ * A number that starts with 0 is a New Zealand number. It gives "" if the text is not a mobile number.
+ */
+export function waNumber(mobile: string): string {
+  const digits = mobile.replace(/[\s()-]/g, "");
+  if (!/^\+?\d{8,15}$/.test(digits)) return "";
+  return digits.startsWith("+") ? digits.slice(1) : digits.startsWith("0") ? `64${digits.slice(1)}` : digits;
+}
+/** The address that opens WhatsApp with the message already typed. With no number, the user picks the chat in WhatsApp. */
+export const waLink = (text: string, number = "") => `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 
 /** `onLeave` is true for a bar of kind "site" on days that the person is on leave. The office must take the person off or change the leave. */
 export type Bar = { start: number; span: number; kind: "site" | "clash" | "leave" | "free"; siteId: number; onLeave: boolean };

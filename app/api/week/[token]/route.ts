@@ -2,7 +2,7 @@ import { isIsoDate, mondayOf } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { weekPicture } from "../../../week-picture";
 
-/** The picture of the board as it is now. "Save the picture only" uses it. */
+/** The picture of the board as it is now. The picture button uses it. */
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const s = store();

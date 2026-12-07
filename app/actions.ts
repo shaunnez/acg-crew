@@ -92,7 +92,7 @@ export async function copyLastWeek(form: FormData) {
   redirect(`/?week=${week}&copied=${copied}`, "replace");
 }
 /**
- * The phone screen: changes the crew for one site and day, and posts a mock notice.
+ * The phone screen: changes the crew for one site and day. It gives the message for the group, which the phone opens in WhatsApp.
  * `before` is the crew that the phone showed. `after` is the crew with the ticks of the user. Only the difference is applied,
  * because the office can change the same site and day on a computer. `note` is null if the user did not change the note.
  */
@@ -106,8 +106,8 @@ export async function saveSiteDay(siteId: number, date: string, before: number[]
   if (newNote !== site.note) s.updateSite(site.id, { name: site.name, note: newNote });
   const onSite = s.assignments(mondayOf(date)).filter((a) => a.siteId === site.id && a.date === date).map((a) => a.personId);
   const names = s.people().filter((p) => onSite.includes(p.id)).map((p) => p.name).join(", ") || "nobody";
-  s.send("whatsapp", `${site.name}, ${longLabel(date)}, ${site.startTime} start: ${names}.${newNote ? ` Note: ${newNote}` : ""}`);
   rosterChanged(s);
+  return { message: `${site.name}, ${longLabel(date)}, ${site.startTime} start: ${names}.${newNote ? ` Note: ${newNote}` : ""}` };
 }
 
 // ----- sites -----
@@ -248,14 +248,6 @@ export async function sendWeek(weekOf: string, onlyDay?: string) {
   const picture = new Uint8Array(await weekPicture(s.crewWeek(week), oneDay).arrayBuffer());
   s.send("whatsapp", `${weekMessage(week, oneDay)}${await origin()}/c/${s.tokens().crew}?week=${week}`, { picture, week, day: oneDay });
   refresh();
-}
-/** Mock: records a text message. The real app sends an SMS here. */
-export async function textOfficeLink(form: FormData) {
-  const s = await officeStore();
-  const mobile = text(form, "mobile");
-  if (!mobile) throw new Error("Type a mobile number.");
-  s.send("sms", `To ${mobile}: Open this link and press Yes to change the ACG roster: ${await origin()}/o/${s.tokens().office}`);
-  redirect("/mock-whatsapp");
 }
 /** Mock: sends the job for one day to each person, or sends it again to the people with no reply. The real app does this at 5:00 pm. */
 export async function sendJobs(form: FormData) {

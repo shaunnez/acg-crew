@@ -1,10 +1,11 @@
 import { officeToken, origin } from "@/lib/auth";
 import { store } from "@/lib/store";
-import { makeNewLinks, removeDevice, saveCrewWords, textOfficeLink } from "../actions";
+import { makeNewLinks, removeDevice, saveCrewWords } from "../actions";
 import { ConfirmButton } from "../confirm-button";
 import { OfficeShell } from "../office-shell";
 import { SubmitButton } from "../submit-button";
 import { CrewLink } from "./copy-button";
+import { OfficeLink } from "./office-link";
 
 export const metadata = { title: "Who can use it · ACG roster" };
 
@@ -41,11 +42,7 @@ async function Access({ done, error }: { done?: string; error?: string }) {
           <div className="panel big">
             <div className="between"><h2>Office link</h2><span className="badge warn">Can change the board</span></div>
             <div>Only for people who make the roster. Open it one time and press Yes. The phone or computer then stays signed in.</div>
-            <form className="link-row" action={textOfficeLink}>
-              <label htmlFor="office-mobile" className="sr-only">Mobile number</label>
-              <input id="office-mobile" name="mobile" type="tel" className="input" placeholder="Mobile number" autoComplete="off" required />
-              <SubmitButton className="btn primary mid">Text the link</SubmitButton>
-            </form>
+            <OfficeLink link={`${await origin()}/o/${s.tokens().office}`} />
             <div className="label" style={{ marginTop: 4 }}>Can change the board now</div>
             <div className="devices">
               {devices.length === 0 && <div className="list-row muted" style={{ minHeight: 52 }}>No devices yet.</div>}

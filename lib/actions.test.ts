@@ -43,7 +43,6 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   archivePerson: () => actions.archivePerson(form({ id: "1" })),
   restorePerson: () => actions.restorePerson(form({ id: "1" })),
   sendWeek: () => actions.sendWeek(MON),
-  textOfficeLink: () => actions.textOfficeLink(form({ mobile: "021 555 0199" })),
   sendJobs: () => actions.sendJobs(form({ date: MON })),
   replyAs: () => actions.replyAs(form({ person: "1", text: "1" })),
   removeDevice: () => actions.removeDevice(form({ id: "1" })),
@@ -194,14 +193,15 @@ describe("actions with the office cookie", () => {
     const before = note();
     // The phone showed nobody on the site. Then the office put person 3 on the site.
     store().assign(2, 3, DAY);
-    expect(await actions.saveSiteDay(2, DAY, [], [1, 2], null)).toBeUndefined();
+    const saved = await actions.saveSiteDay(2, DAY, [], [1, 2], null);
     expect(crew()).toEqual([1, 2, 3]);
     expect(note()).toBe(before);
-    expect(store().messages().at(-1)!.body).toContain(`${store().people().filter((p) => p.id <= 3).map((p) => p.name).join(", ")}.`);
-    await actions.saveSiteDay(2, DAY, [1, 2, 3], [1, 3], " Wet floor ");
+    // The message for the group has the crew as the server has it now.
+    expect(saved).toEqual({ message: expect.stringContaining(`${store().people().filter((p) => p.id <= 3).map((p) => p.name).join(", ")}.`) });
+    const second = await actions.saveSiteDay(2, DAY, [1, 2, 3], [1, 3], " Wet floor ");
     expect(crew()).toEqual([1, 3]);
     expect(note()).toBe("Wet floor");
-    expect(store().messages().at(-1)!.body).toContain("Note: Wet floor");
+    expect(second).toEqual({ message: expect.stringContaining("Note: Wet floor") });
     expect(await actions.saveSiteDay(999, DAY, [], [1], null)).toEqual({ error: "That site does not exist now. Reload the page." });
   });
 });

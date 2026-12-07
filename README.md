@@ -38,7 +38,7 @@ The site form has one button for each type of work. "Other" lets the user type a
 Each person has a colour. Below each name in the list "People", a green box is a free day and a red box is a day on a site.
 While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day. A drop on a red box changes nothing, and a message gives the reason.
 
-On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify".
+On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify". Then press "Open WhatsApp" to tell the group.
 
 ### Send the roster to the crew
 
@@ -64,8 +64,9 @@ The office can choose the words at the end of the crew link, for example `/c/acg
 | The roster, the sites, the people, leave | Real. The data is in one database file. |
 | "Open WhatsApp" on the send page | Real. It opens WhatsApp with the message. The user picks the group. |
 | The job messages to each person at 5:00 pm | Test. No message goes to a phone. The fake chat pages show the messages. |
-| "Text the link" on "Who can use it" | Test. No text message goes out. A test page shows the message with the link. |
-| "Save and notify" on a phone | It saves the roster. The notice goes only to the fake group chat. |
+| "Open WhatsApp" on "Who can use it" | Real. It opens WhatsApp with the office link in a message to the mobile number. |
+| "Save and notify" on a phone | Real. It saves the roster. Then "Open WhatsApp" opens WhatsApp with the notice. The user picks the group. |
+| "Send the picture" | Real. A phone opens its share window with the picture of the board. A computer saves the picture. |
 
 Real job messages need the WhatsApp API of Meta, with a Meta business account for the company. That work is not started.
 

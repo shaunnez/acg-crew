@@ -99,7 +99,8 @@ export default function HelpPage() {
             'Open "Week by site". The phone shows one day. Use the arrows to change the day.',
             "Press a site.",
             "Tick the people for that site on that day.",
-            'Press "Save and notify".',
+            'Press "Save and notify". The phone saves the crew.',
+            'To tell the group, press "Open WhatsApp". Then pick the group and press send.',
           ]} shots={[
             { file: "phone-day", text: "One day on a phone, with the tick list of a site.", phone: true },
           ]} />
@@ -109,6 +110,7 @@ export default function HelpPage() {
             'Choose "Full week" or "Tomorrow only".',
             'Press "Open WhatsApp". WhatsApp opens with the message and the link.',
             "In WhatsApp, press send.",
+            'To send the picture of the board too, press "Send the picture" on a phone and pick WhatsApp. On a computer, the button is "Save the picture only".',
           ]} shots={[
             { file: "send", text: 'The page "Send to WhatsApp group". It shows the message that the group gets.' },
           ]}>
@@ -159,8 +161,8 @@ export default function HelpPage() {
               The old crew link stops. A person who guesses the words can see the roster, so use words that are not easy to guess.
             </div>
             <div className="panel">
-              To let a second person change the roster, type a mobile number and press &quot;Text the link&quot;. A test page shows the message.
-              Copy the link from that message and send it to the person yourself.
+              To let a second person change the roster, type the mobile number of that person and press &quot;Open WhatsApp&quot;.
+              WhatsApp opens with the office link in a message to that person. Press send there.
             </div>
           </Part>
 
@@ -172,11 +174,9 @@ export default function HelpPage() {
           </Part>
 
           <Part title="Not real yet">
-            <div className="strip warn">These parts are a test. They send no message to a phone.</div>
+            <div className="strip warn">This part is a test. It sends no message to a phone.</div>
             <ul>
               <li>The job messages on &quot;Two weeks by person&quot;.</li>
-              <li>&quot;Text the link&quot; on &quot;Who can use it&quot;.</li>
-              <li>&quot;Save and notify&quot; on a phone. It saves the roster, but it sends no message.</li>
             </ul>
             <div>To tell the crew, use &quot;Send to WhatsApp group&quot;.</div>
           </Part>

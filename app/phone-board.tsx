@@ -2,14 +2,16 @@
 
 import { Link } from "./link";
 import { useState, useTransition } from "react";
-import { isOnLeave, longLabel, mondayOf, namesById, type Who } from "@/lib/roster";
+import { isOnLeave, longLabel, mondayOf, namesById, waLink, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
 import { saveSiteDay } from "./actions";
 import type { BoardData } from "./board";
+import { PictureButton } from "./send/picture-button";
 
 /** The changes to one site that are not saved. `ticks` holds only the people that the user changed. `note` is set only if the user changed it. */
 type Draft = { ticks: Record<number, boolean>; note?: string };
-type SheetProps = Pick<BoardData, "people" | "sites" | "assignments"> & { site: Site; day: string; draft?: Draft; onDraft: (draft?: Draft) => void };
+/** `crew` is the crew token. The picture of the day needs it. */
+type SheetProps = Pick<BoardData, "people" | "sites" | "assignments"> & { site: Site; day: string; crew: string; draft?: Draft; onDraft: (draft?: Draft) => void };
 
 /** One site and day as the user sees it: the saved crew `here` and the saved note, with the changes that are not saved. */
 function withDraft(site: Site, here: number[], people: Who[], draft: Draft = { ticks: {} }) {
@@ -22,12 +24,12 @@ function withDraft(site: Site, here: number[], people: Who[], draft: Draft = { t
 const nameList = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
 
 /** The crew for one site and day. The parent holds the changes that are not saved, so they stay when the user looks at a different site. */
-function Sheet({ site, day, people, sites, assignments, draft, onDraft }: SheetProps) {
+function Sheet({ site, day, crew, people, sites, assignments, draft, onDraft }: SheetProps) {
   const onDay = assignments.filter((a) => a.date === day);
   const here = onDay.filter((a) => a.siteId === site.id).map((a) => a.personId);
   const { ticked, note, noteChanged, changed } = withDraft(site, here, people, draft);
-  /** "" before a save, "saved" after a good save, or the text of an error. */
-  const [result, setResult] = useState("");
+  /** null before a save. After a save: the message for the group, or the text of an error. */
+  const [result, setResult] = useState<{ message: string } | { error: string } | null>(null);
   const [busy, startTransition] = useTransition();
 
   const otherSite = (personId: number) => sites.find((s) => s.id === onDay.find((a) => a.personId === personId && a.siteId !== site.id)?.siteId);
@@ -41,24 +43,24 @@ function Sheet({ site, day, people, sites, assignments, draft, onDraft }: SheetP
     .filter((c) => c.names.length > 0);
 
   const change = (next: Draft) => {
-    setResult("");
+    setResult(null);
     onDraft(next);
   };
   const save = () =>
     startTransition(async () => {
-      let text: string;
+      let saved: { message: string } | { error: string };
       try {
         // The server gets the crew that this phone showed and the crew that is ticked. It applies only the difference.
-        text = (await saveSiteDay(site.id, day, here, ticked, noteChanged ? note : null))?.error ?? "saved";
+        saved = await saveSiteDay(site.id, day, here, ticked, noteChanged ? note : null);
       } catch (error) {
         // The phone has no connection, or the server failed. The ticks stay, so the user can try again.
         console.error(error);
-        text = "Not saved. Make sure that the phone has a connection. Then press Save again.";
+        saved = { error: "Not saved. Make sure that the phone has a connection. Then press Save again." };
       }
       // In a transition, these changes show at the same moment as the new crew from the server.
       startTransition(() => {
-        if (text === "saved") onDraft(undefined);
-        setResult(text);
+        if ("message" in saved) onDraft(undefined);
+        setResult(saved);
       });
     });
 
@@ -94,19 +96,26 @@ function Sheet({ site, day, people, sites, assignments, draft, onDraft }: SheetP
         {clashes.length > 0 && (
           <div className="strip warn">{clashes.map((c) => `${nameList(c.names)} ${c.names.length === 1 ? "is" : "are"} also on ${c.site} on this day.`).join(" ")}</div>
         )}
-        {result === "saved" ? <div className="strip ok" role="status">Saved. The group has the message.</div>
-          : result ? <div className="form-error" role="alert">{result}</div> : null}
-        {/* With no change, a press must not post a second message to the group. */}
-        <button className="btn primary big" disabled={busy || !changed} onClick={save}>
-          Save and notify {ticked.length} {ticked.length === 1 ? "person" : "people"}
-        </button>
+        {result && "error" in result && <div className="form-error" role="alert">{result.error}</div>}
+        {result && "message" in result ? (
+          <>
+            <div className="strip ok" role="status">Saved. To tell the group, press &quot;Open WhatsApp&quot;. Then pick the group and press send.</div>
+            {/* A link, because a phone opens the WhatsApp app only from a link that the user presses. */}
+            <a className="btn primary big" href={waLink(result.message)} target="_blank" rel="noreferrer">Open WhatsApp</a>
+            <PictureButton href={`/api/week/${crew}?week=${mondayOf(day)}&day=${day}`} name={`roster-${day}.png`} />
+          </>
+        ) : (
+          <button className="btn primary big" disabled={busy || !changed} onClick={save}>
+            Save and notify {ticked.length} {ticked.length === 1 ? "person" : "people"}
+          </button>
+        )}
       </div>
     </section>
   );
 }
 
 /** The design "Manager · Assign crew": one day, the sites, and the crew for the site that is picked. `dayBefore` and `dayAfter` are the work days next to this day. */
-export function PhoneBoard({ initialDay: day, sites, people, assignments, dayBefore, dayAfter }: BoardData & { dayBefore: string; dayAfter: string }) {
+export function PhoneBoard({ initialDay: day, sites, people, assignments, crew, dayBefore, dayAfter }: BoardData & { crew: string; dayBefore: string; dayAfter: string }) {
   const [siteId, setSiteId] = useState(0);
   /** The changes that are not saved, for each site id. The page makes a new board for each day, so a change of day drops them. */
   const [drafts, setDrafts] = useState<Record<number, Draft | undefined>>({});
@@ -144,7 +153,7 @@ export function PhoneBoard({ initialDay: day, sites, people, assignments, dayBef
         {shown.length === 0 && <div className="muted">No site has work on this day. Add a site on a computer.</div>}
       </div>
       {site && (
-        <Sheet key={site.id} site={site} day={day} people={people} sites={sites} assignments={assignments}
+        <Sheet key={site.id} site={site} day={day} crew={crew} people={people} sites={sites} assignments={assignments}
           draft={drafts[site.id]} onDraft={(draft) => setDrafts((all) => ({ ...all, [site.id]: draft }))} />
       )}
     </main>

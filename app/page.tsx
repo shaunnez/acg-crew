@@ -30,7 +30,7 @@ function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?:
       <div className="desktop-only"><Board {...data} note={note} /></div>
       {/* The key resets the selected day when the week changes. */}
       <div className="phone-only">
-        <PhoneBoard key={data.initialDay} {...data} dayBefore={previousWorkDay(data.initialDay, work)} dayAfter={nextWorkDay(data.initialDay, work)} />
+        <PhoneBoard key={data.initialDay} {...data} crew={s.tokens().crew} dayBefore={previousWorkDay(data.initialDay, work)} dayAfter={nextWorkDay(data.initialDay, work)} />
       </div>
     </>
   );

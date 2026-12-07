@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { waLink } from "@/lib/roster";
 import { sendWeek } from "../actions";
 
 /**
@@ -11,7 +12,7 @@ import { sendWeek } from "../actions";
 export function WhatsAppButton({ text, week, day }: { text: string; week: string; day?: string }) {
   const [, startTransition] = useTransition();
   return (
-    <a className="btn primary huge" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"
+    <a className="btn primary huge" href={waLink(text)} target="_blank" rel="noreferrer"
       onClick={() => startTransition(() => sendWeek(week, day))}>Open WhatsApp</a>
   );
 }
