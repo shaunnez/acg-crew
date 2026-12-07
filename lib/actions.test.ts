@@ -41,7 +41,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   savePerson: () => actions.savePerson(form({ id: "1", name: "Changed", mobile: "", leaveUntil: "" })),
   archivePerson: () => actions.archivePerson(form({ id: "1" })),
   restorePerson: () => actions.restorePerson(form({ id: "1" })),
-  sendWeek: () => actions.sendWeek(form({ week: MON })),
+  sendWeek: () => actions.sendWeek(MON),
   textOfficeLink: () => actions.textOfficeLink(form({ mobile: "021 555 0199" })),
   sendJobs: () => actions.sendJobs(form({ date: MON })),
   replyAs: () => actions.replyAs(form({ person: "1", text: "1" })),

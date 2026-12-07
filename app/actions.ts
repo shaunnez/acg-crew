@@ -225,15 +225,18 @@ export async function saveWorkDays(form: FormData) {
 }
 
 // ----- sending (mock) and access -----
-/** Mock: records the message in the fake group chat. The real app opens WhatsApp here. */
-export async function sendWeek(form: FormData) {
+/**
+ * Records the message that the user sends to the group: the text, the picture, and the week as it is now.
+ * The button "Open WhatsApp" calls this and opens WhatsApp. `onlyDay` is set if the group gets only that day.
+ */
+export async function sendWeek(weekOf: string, onlyDay?: string) {
   const s = await officeStore();
-  const week = mondayOf(day(form.get("week")));
-  const oneDay = dateOf(form, "day") || undefined;
+  const week = mondayOf(day(weekOf));
+  const oneDay = onlyDay === undefined ? undefined : day(onlyDay);
   // The message keeps the picture as it is now. A later change to the roster does not change a sent picture.
   const picture = new Uint8Array(await weekPicture(s.crewWeek(week), oneDay).arrayBuffer());
   s.send("whatsapp", `${weekMessage(week, oneDay)}${await origin()}/c/${s.tokens().crew}?week=${week}`, { picture, week, day: oneDay });
-  redirect("/mock-whatsapp");
+  refresh();
 }
 /** Mock: records a text message. The real app sends an SMS here. */
 export async function textOfficeLink(form: FormData) {

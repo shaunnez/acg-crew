@@ -3,9 +3,8 @@ import { Link } from "../link";
 import { origin } from "@/lib/auth";
 import { changesSince, clashText, dayLabel, dayName, isIsoDate, longLabel, mondayOf, namesById, nextWorkDay, shortName, SITE_COLORS, todayIso, weekDays, weekMessage, type Change } from "@/lib/roster";
 import { store } from "@/lib/store";
-import { sendWeek } from "../actions";
 import { OfficeShell } from "../office-shell";
-import { SubmitButton } from "../submit-button";
+import { WhatsAppButton } from "./whatsapp-button";
 
 export const metadata: Metadata = { title: "Send to WhatsApp group · ACG roster" };
 
@@ -15,6 +14,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
   const week = day ? mondayOf(day) : board;
   const crew = s.tokens().crew;
   const picture = `/api/week/${crew}?week=${week}${day ? `&day=${day}` : ""}`;
+  const link = `${await origin()}/c/${crew}?week=${week}`;
 
   const people = s.who();
   const nameOf = namesById(people);
@@ -64,16 +64,16 @@ async function Send({ board, day }: { board: string; day?: string }) {
                   )),
                 ])}
               </div>
-              <div className="muted" style={{ fontSize: 12 }}>A picture of the full board, with all names.</div>
+              <div className="muted" style={{ fontSize: 12 }}>The picture of the full board. To send it too, press &quot;Save the picture only&quot;. Then attach it in WhatsApp.</div>
             </div>
             <div className="pre">
-              {weekMessage(week, day)}<a href={`/c/${crew}?week=${week}`} style={{ fontWeight: 600, textDecoration: "none" }}>{await origin()}/c/{crew}?week={week}</a>
+              {weekMessage(week, day)}<a href={`/c/${crew}?week=${week}`} style={{ fontWeight: 600, textDecoration: "none" }}>{link}</a>
             </div>
           </div>
           <div className="steps">
             <div className="step"><span className="n">1</span><span className="t">Press the button below. WhatsApp opens.</span></div>
             <div className="step"><span className="n">2</span><span className="t">Pick your crew group.</span></div>
-            <div className="step"><span className="n">3</span><span className="t">Press send. The picture and the link are already there.</span></div>
+            <div className="step"><span className="n">3</span><span className="t">Press send. The message and the link are already there.</span></div>
           </div>
           {changes.length > 0 ? (
             <div className="strip warn">
@@ -85,11 +85,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
           )}
           {clash && <div className="strip warn"><strong>Clash:</strong><span>{clash}</span></div>}
           <div className="stack push">
-            <form action={sendWeek} className="stack">
-              <input type="hidden" name="week" value={week} />
-              {day && <input type="hidden" name="day" value={day} />}
-              <SubmitButton className="btn primary huge">Open WhatsApp</SubmitButton>
-            </form>
+            <WhatsAppButton text={`${weekMessage(week, day)}${link}`} week={week} day={day} />
             <a className="btn mid" href={picture} download={`roster-${day ?? week}.png`}>Save the picture only</a>
             <Link className="btn mid" href={`/?week=${board}`}>Back to the board</Link>
           </div>
