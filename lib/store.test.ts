@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb } from "./db";
 import { addDays } from "./roster";
-import { makeStore, NameError, type Store } from "./store";
+import { makeStore, PersonError, type Store } from "./store";
 
 const MON = "2026-12-07";
 const TUE = "2026-12-08";
@@ -33,6 +33,30 @@ describe("move a person", () => {
     s.archiveSite(siteB);
     expect(() => s.movePerson(p1, { siteId: siteA, date: MON }, { siteId: siteB, date: TUE })).toThrow(/does not exist now/);
     expect(on(siteA, MON)).toEqual([p1]);
+  });
+});
+
+describe("PIN", () => {
+  it("gives each new person a PIN of 4 digits that no other person has", () => {
+    const pins = s.people().map((p) => p.pin);
+    expect(pins.every((pin) => /^\d{4}$/.test(pin))).toBe(true);
+    expect(new Set(pins).size).toBe(3);
+  });
+  it("lets the office set a PIN, and refuses a PIN of a different person or a PIN that is not 4 digits", () => {
+    s.updatePerson(p1, { name: "Mike", mobile: "", pin: "0042" });
+    expect(s.people()[0].pin).toBe("0042");
+    expect(() => s.updatePerson(p2, { name: "Tane", mobile: "", pin: "0042" })).toThrow("A different person has the PIN 0042. Type a different PIN.");
+    expect(() => s.updatePerson(p2, { name: "Tane", mobile: "", pin: "42" })).toThrow(PersonError);
+    // The same PIN for the same person is not an error. With no PIN, the person keeps the PIN.
+    s.updatePerson(p1, { name: "Mike", mobile: "", pin: "0042" });
+    s.updatePerson(p1, { name: "Mike", mobile: "" });
+    expect(s.people()[0].pin).toBe("0042");
+  });
+  it("keeps the PIN of a removed person in use, and gives no PIN to the boards", () => {
+    s.updatePerson(p1, { name: "Mike", mobile: "", pin: "0042" });
+    s.archivePerson(p1);
+    expect(() => s.updatePerson(p2, { name: "Tane", mobile: "", pin: "0042" })).toThrow(PersonError);
+    expect(s.who().some((p) => "pin" in p)).toBe(false);
   });
 });
 
@@ -92,6 +116,22 @@ describe("link access", () => {
     expect(s.canWrite(fresh.office)).toBe(true);
     expect(s.canRead(fresh.crew)).toBe(true);
   });
+  it("puts words of the office in the crew link, and the old crew link stops", () => {
+    const old = s.tokens();
+    expect(s.setCrewWords(" ACG-Crew-2027 ")).toBe(true);
+    expect(s.tokens()).toEqual({ crew: "acg-crew-2027", office: old.office });
+    expect(s.canRead(old.crew)).toBe(false);
+    expect(s.canRead("acg-crew-2027")).toBe(true);
+    expect(s.canWrite("acg-crew-2027")).toBe(false);
+  });
+  it.each(["", "abc", "two words", "acg--crew", "-acg", "acg/crew", "a".repeat(41)])("refuses the crew link words %j", (words) => {
+    const old = s.tokens().crew;
+    expect(s.setCrewWords(words)).toBe(false);
+    expect(s.tokens().crew).toBe(old);
+  });
+  it("refuses crew link words that are the office link", () => {
+    expect(s.setCrewWords(s.tokens().office)).toBe(false);
+  });
 });
 
 describe("devices", () => {
@@ -111,8 +151,8 @@ describe("devices", () => {
 describe("people names", () => {
   it("refuses an empty name, and a name that an active person has: capital letters and outer spaces make no difference", () => {
     expect(() => s.addPerson(" mike ")).toThrow('There is a "Mike" already. Add a letter, for example "Mike T".');
-    expect(() => s.updatePerson(p2, { name: "MIKE", mobile: "" })).toThrow(NameError);
-    expect(() => s.addPerson("  ")).toThrow(NameError);
+    expect(() => s.updatePerson(p2, { name: "MIKE", mobile: "" })).toThrow(PersonError);
+    expect(() => s.addPerson("  ")).toThrow(PersonError);
     expect(s.people().map((p) => p.name)).toEqual(["Mike", "Tane", "Josh"]);
   });
   it("lets a person keep the name, and lets a new person have the name of a removed person", () => {

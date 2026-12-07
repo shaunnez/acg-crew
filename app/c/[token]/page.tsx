@@ -1,12 +1,25 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { origin } from "@/lib/auth";
 import { addDays, isIsoDate, mondayOf, todayIso } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { CrewView } from "./crew-view";
 
-export const metadata = { title: "Roster · ACG" };
+type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ week?: string; tab?: string; day?: string }> };
+
+/** WhatsApp shows the picture of the board below a message that has the crew link. A link that stopped gets no picture. */
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const title = "Roster · ACG";
+  const { token } = await props.params;
+  if (token !== store().tokens().crew) return { title };
+  const { week } = await props.searchParams;
+  const description = "Who is on which site. Tap for the latest roster.";
+  const picture = `${await origin()}/api/week/${token}${isIsoDate(week) ? `?week=${mondayOf(week)}` : ""}`;
+  return { title, description, openGraph: { title, description, images: [picture] } };
+}
 
 /** The crew link. It shows the roster. It has no way to change data. */
-export default async function CrewPage(props: { params: Promise<{ token: string }>; searchParams: Promise<{ week?: string; tab?: string; day?: string }> }) {
+export default async function CrewPage(props: Props) {
   const { token } = await props.params;
   const s = store();
   if (token !== s.tokens().crew) notFound();

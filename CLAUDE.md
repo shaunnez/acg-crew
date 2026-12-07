@@ -29,6 +29,7 @@ A roster board for a concrete grinding company with about 15 people. Next.js 16 
 - **Phone:** an input must have a font size of 16px or more, or the phone zooms in. A button must be 44px high or more.
 - **Navigation:** the Back and Forward buttons of the browser must work. Put the week, the day and the open form in the address.
 - **Layout:** `.desktop-only` must not set `display`. That rule broke the flex header before.
+- **Help pictures:** the files in `public/help` show the fake data of a local run. Take new pictures when a screen in the guide changes.
 
 ## What is a test
 

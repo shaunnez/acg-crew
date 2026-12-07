@@ -3,8 +3,11 @@ import { OfficeShell } from "../office-shell";
 
 export const metadata: Metadata = { title: "Help · ACG roster" };
 
-/** One part of the guide: a heading, the steps in order, and notes. */
-function Part({ title, steps, children }: { title: string; steps?: string[]; children?: React.ReactNode }) {
+/** A picture of a screen with the sample names. The files are in `public/help`. `phone` is a picture of a phone screen. */
+type Shot = { file: string; text: string; phone?: boolean };
+
+/** One part of the guide: a heading, the steps in order, the pictures, and notes. */
+function Part({ title, steps, shots, children }: { title: string; steps?: string[]; shots?: Shot[]; children?: React.ReactNode }) {
   return (
     <section className="card">
       <h2>{title}</h2>
@@ -14,6 +17,20 @@ function Part({ title, steps, children }: { title: string; steps?: string[]; chi
         </div>
       )}
       {children}
+      {shots && (
+        <div className="pictures">
+          {shots.map(({ file, text, phone }) => (
+            <figure key={file} className={phone ? "picture narrow" : "picture"}>
+              {/* The picture opens at its full size, so a person can read the small text. */}
+              <a href={`/help/${file}.webp`} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element -- the file is small and it is the right size already */}
+                <img src={`/help/${file}.webp`} alt={text} loading="lazy" />
+              </a>
+              <figcaption>{text}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -23,11 +40,11 @@ export default function HelpPage() {
   return (
     <OfficeShell active="help">
       <main className="page">
-        <div className="card-row">
+        <div className="card-row guide">
           <section className="card">
             <div>
               <h1>How the roster works</h1>
-              <div className="sub">A short guide for the office.</div>
+              <div className="sub">A guide for the office. The pictures show sample names and sample sites. Press a picture to make it large.</div>
             </div>
             <div>The roster shows who is on which site on each day. It replaces the whiteboard photo. The office makes the roster. The crew can only look at it.</div>
             <div className="panel">
@@ -44,14 +61,23 @@ export default function HelpPage() {
             'Open "People". Type a name and a mobile number. Press "Add person". Do this for each person.',
             'Open "Sites". Type the site name, the address and the first day. Press "Save site". Do this for each site.',
             'Open "Settings". Tick the days that your team works. Press "Save work days".',
-          ]} />
+          ]} shots={[
+            { file: "people", text: 'The page "People". The form "Add a person" is on the right.' },
+            { file: "sites", text: 'The page "Sites".' },
+          ]}>
+            <div className="panel">The app gives each person a PIN of 4 digits. No two people have the same PIN. To change a PIN, press &quot;Edit&quot; next to the person.</div>
+          </Part>
 
           <Part title="2. Make the roster on a computer" steps={[
             'Open "Week by site". Use the arrows at the top to change the week.',
             'Drag a name from the list "People" to a site and a day.',
             "To move a person, drag the name to a different site or a different day.",
-            'To take a person off a site, click the name there. Then press "Take … off".',
+            'To take a person off a site, press the × next to the name. Then press "Yes, take off".',
             'If this week is almost the same as last week, press "Copy last week". Then change what is different.',
+          ]} shots={[
+            { file: "board", text: 'The page "Week by site". The sites are on the left. The list "People" is on the right. An amber name shows a clash.' },
+            { file: "board-pick", text: 'If you cannot drag, click a name in the list "People". Here, Dave is picked. Press "Put here" on a site and day.' },
+            { file: "board-take-off", text: "The × next to a name asks one question before it takes the person off." },
           ]}>
             <div className="panel">
               While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day.
@@ -64,6 +90,8 @@ export default function HelpPage() {
             "Press a site.",
             "Tick the people for that site on that day.",
             'Press "Save and notify".',
+          ]} shots={[
+            { file: "phone-day", text: "One day on a phone, with the tick list of a site.", phone: true },
           ]} />
 
           <Part title="4. Send the roster to the crew" steps={[
@@ -71,14 +99,19 @@ export default function HelpPage() {
             'Choose "Full week" or "Tomorrow only".',
             'Press "Open WhatsApp". WhatsApp opens with the message and the link.',
             "Pick your crew group. Press send.",
+          ]} shots={[
+            { file: "send", text: 'The page "Send to WhatsApp group". It shows the message that the group gets.' },
           ]}>
             <div className="panel">
               The link always shows the latest roster. If you change the roster later, the crew sees the change when they open the link again.
-              To send the picture too, press &quot;Save the picture only&quot;. Then attach the picture in WhatsApp.
+              WhatsApp shows a small picture of the board below the message. To send the large picture too, press &quot;Save the picture only&quot;. Then attach the picture in WhatsApp.
             </div>
           </Part>
 
-          <Part title="5. What the crew sees">
+          <Part title="5. What the crew sees" shots={[
+            { file: "crew-all", text: '"All sites" for one day.', phone: true },
+            { file: "crew-mine", text: '"My week" for one person.', phone: true },
+          ]}>
             <div>The crew opens the link from the WhatsApp group. They do not sign in.</div>
             <ul>
               <li>&quot;All sites&quot; shows each site for a day, with the people and the start time.</li>
@@ -91,6 +124,9 @@ export default function HelpPage() {
             'Open "People". Press "Edit" next to the person.',
             'For leave, set the first day and the last day of leave. Press "Save".',
             'For a person who left the company, press "Remove person".',
+          ]} shots={[
+            { file: "people-edit", text: 'The form that "Edit" opens: the name, the mobile number, the leave and the PIN.' },
+            { file: "planner-leave", text: '"Add leave" on the page "Two weeks by person" does the same work.' },
           ]}>
             <div className="panel">A person on leave cannot go on a site on those days. You can put a removed person back from the same page.</div>
           </Part>
@@ -100,7 +136,13 @@ export default function HelpPage() {
             'To stop one phone or computer, press "Remove" next to it.',
             'If a link got to the wrong person, press "Make new links". The old links stop at once.',
             "Send the new crew link to the WhatsApp group.",
+          ]} shots={[
+            { file: "access", text: 'The page "Who can use it", with the crew link, the office link and the devices.' },
           ]}>
+            <div className="panel">
+              You can choose the words at the end of the crew link, for example &quot;acg-crew-2027&quot;. Type the words and press &quot;Change the link&quot;.
+              The old crew link stops. A person who guesses the words can see the roster, so use words that are not easy to guess.
+            </div>
             <div className="panel">
               To let a second person change the roster, type a mobile number and press &quot;Text the link&quot;. A test page shows the message.
               Copy the link from that message and send it to the person yourself.
@@ -120,6 +162,7 @@ export default function HelpPage() {
               <li>The job messages on &quot;Two weeks by person&quot;.</li>
               <li>&quot;Text the link&quot; on &quot;Who can use it&quot;.</li>
               <li>&quot;Save and notify&quot; on a phone. It saves the roster, but it sends no message.</li>
+              <li>The PIN of a person. The app keeps the PIN, but no screen asks for it yet.</li>
             </ul>
             <div>To tell the crew, use &quot;Send to WhatsApp group&quot;.</div>
           </Part>

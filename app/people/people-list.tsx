@@ -7,8 +7,6 @@ import { addPeopleList, addPerson, archivePerson, restorePerson, savePerson, typ
 import { ConfirmButton } from "../confirm-button";
 import { SubmitButton } from "../submit-button";
 
-const FIRST = 6;
-
 /** The result of an action. After an error, `typed` is the form as the user sent it. Then the form shows the same text again. */
 type State = PersonResult & { typed?: FormData };
 const typed = (state: State, key: string, start = "") => String(state.typed?.get(key) ?? start);
@@ -29,6 +27,10 @@ function EditPerson({ person: p, onClose }: { person: Person; onClose: () => voi
         <div className="field"><label htmlFor={`mobile-${p.id}`}>Mobile</label><input id={`mobile-${p.id}`} name="mobile" type="tel" className="input" defaultValue={typed(saved, "mobile", p.mobile)} autoComplete="off" /></div>
         <div className="field"><label htmlFor={`from-${p.id}`}>First day of leave</label><input id={`from-${p.id}`} name="leaveFrom" type="date" className="input" defaultValue={typed(saved, "leaveFrom", p.leaveFrom)} /></div>
         <div className="field"><label htmlFor={`leave-${p.id}`}>Last day of leave</label><input id={`leave-${p.id}`} name="leaveUntil" type="date" className="input" defaultValue={typed(saved, "leaveUntil", p.leaveUntil)} /></div>
+        <div className="field">
+          <label htmlFor={`pin-${p.id}`}>PIN (4 digits)</label>
+          <input id={`pin-${p.id}`} name="pin" className="input" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} title="4 digits" defaultValue={typed(saved, "pin", p.pin)} autoComplete="off" required />
+        </div>
       </div>
       {saved.error && <div className="form-error" role="alert">{saved.error}</div>}
       <div className="cols-3">
@@ -67,25 +69,21 @@ function RemovedPeople({ removed }: { removed: { id: number; name: string }[] })
 
 export function PeopleList({ people, removed, today }: { people: Person[]; removed: { id: number; name: string }[]; today: string }) {
   const [openId, setOpenId] = useState(0);
-  const [showAll, setShowAll] = useState(false);
   const [paste, setPaste] = useState(false);
   // The form "Add person" and the form "Paste a list of names" share one result. The card shows one line, for the newest add.
   const [added, add] = useActionState(async (_before: State, form: FormData): Promise<State> => {
     const result = await (form.has("names") ? addPeopleList(form) : addPerson(form));
     if (!result.ok) return { ...result, typed: form };
-    // A new person goes to the end of the list. The full list shows the new person.
-    setShowAll(true);
     setPaste(false);
     return result;
   }, {});
-  const shown = showAll ? people : people.slice(0, FIRST);
 
   return (
     <div className="split">
       <section className="card split-form">
         <div>
           <h1>Add a person</h1>
-          <div className="sub">A name and a mobile number. That is all.</div>
+          <div className="sub">A name and a mobile number. The person gets a PIN of 4 digits. You can change the PIN with &quot;Edit&quot;.</div>
         </div>
         <form action={add} className="stack">
           <div className="cols-2">
@@ -112,7 +110,7 @@ export function PeopleList({ people, removed, today }: { people: Person[]; remov
         <h2>People on the team · {people.length}</h2>
         <div>
           {people.length === 0 && <div className="list-row muted">No people yet. Add the first person with the form.</div>}
-          {shown.map((p) => {
+          {people.map((p) => {
             const onLeave = p.leaveUntil >= today;
             return (
               <div key={p.id}>
@@ -122,6 +120,7 @@ export function PeopleList({ people, removed, today }: { people: Person[]; remov
                     {onLeave ? <div className="detail warn">On leave {p.leaveFrom > today ? `from ${longLabel(p.leaveFrom)} ` : ""}to {longLabel(p.leaveUntil)}</div>
                       : !p.mobile ? <div className="detail warn">No mobile number. Messages cannot reach {p.name}.</div>
                       : <div className="detail">{p.mobile}</div>}
+                    <div className="detail">PIN {p.pin}</div>
                   </div>
                   {!p.mobile && !onLeave ? (
                     <button className="btn dark small" onClick={() => setOpenId(p.id)}>Add mobile</button>
@@ -137,11 +136,6 @@ export function PeopleList({ people, removed, today }: { people: Person[]; remov
             );
           })}
         </div>
-        {people.length > FIRST && (
-          <button className="btn mid push" style={{ fontWeight: 700 }} onClick={() => setShowAll(!showAll)}>
-            {showAll ? `Show the first ${FIRST} people` : `Show all ${people.length} people`}
-          </button>
-        )}
         {removed.length > 0 && <RemovedPeople removed={removed} />}
       </section>
     </div>

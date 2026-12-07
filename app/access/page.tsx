@@ -1,6 +1,6 @@
 import { officeToken, origin } from "@/lib/auth";
 import { store } from "@/lib/store";
-import { makeNewLinks, removeDevice, textOfficeLink } from "../actions";
+import { makeNewLinks, removeDevice, saveCrewWords, textOfficeLink } from "../actions";
 import { ConfirmButton } from "../confirm-button";
 import { OfficeShell } from "../office-shell";
 import { SubmitButton } from "../submit-button";
@@ -8,7 +8,8 @@ import { CrewLink } from "./copy-button";
 
 export const metadata = { title: "Who can use it · ACG roster" };
 
-async function Access({ newLinks }: { newLinks: boolean }) {
+/** `done` and `error` are the result of the last form, from the address. */
+async function Access({ done, error }: { done?: string; error?: string }) {
   const s = store();
   const crewLink = `${await origin()}/c/${s.tokens().crew}`;
   const mine = await officeToken();
@@ -21,12 +22,20 @@ async function Access({ newLinks }: { newLinks: boolean }) {
             <h1>Who can use the board</h1>
             <div className="sub">No passwords. No accounts. Two links.</div>
           </div>
-          {newLinks && <div className="strip ok" role="status">New links are ready. Send the new crew link to the WhatsApp group.</div>}
+          {done === "links" && <div className="strip ok" role="status">New links are ready. Send the new crew link to the WhatsApp group.</div>}
 
           <div className="panel big">
             <div className="between"><h2>Crew link</h2><span className="badge look">Can look only</span></div>
             <div>For the WhatsApp group. Anyone with this link sees the board. They cannot change it.</div>
             <CrewLink link={crewLink} />
+            {done === "words" && <div className="strip ok" role="status">The crew link has your words now. The old crew link stopped. Send the new crew link to the WhatsApp group.</div>}
+            {error === "words" && <div className="strip warn" role="alert">Those words cannot be the crew link. Use 4 to 40 letters and numbers. You can put &quot;-&quot; between words, for example &quot;acg-crew-2027&quot;.</div>}
+            <label htmlFor="crew-words" className="label" style={{ marginTop: 4 }}>Choose the words at the end of the crew link</label>
+            <form className="link-row" action={saveCrewWords}>
+              <input id="crew-words" name="words" className="input" placeholder="acg-crew-2027" autoComplete="off" autoCapitalize="none" spellCheck={false} minLength={4} maxLength={40} required />
+              <SubmitButton className="btn mid">Change the link</SubmitButton>
+            </form>
+            <div className="muted small">The old crew link stops when you change it. A person who guesses the words can see the roster. Use words that are not easy to guess.</div>
           </div>
 
           <div className="panel big">
@@ -76,7 +85,7 @@ async function Access({ newLinks }: { newLinks: boolean }) {
   );
 }
 
-export default async function AccessPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
-  const { done } = await searchParams;
-  return <OfficeShell active="access"><Access newLinks={done === "links"} /></OfficeShell>;
+export default async function AccessPage({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+  const { done, error } = await searchParams;
+  return <OfficeShell active="access"><Access done={done} error={error} /></OfficeShell>;
 }

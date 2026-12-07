@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import { getDb, newToken } from "./db";
+import { getDb, newPin, newToken } from "./db";
 import { addDays, assignmentKey, changeMessage, currentWeek, HOW_TO_REPLY, jobMessage, mondayOf, namesById, shortName, SITE_COLORS, todayIso, weekDays, type Assignment, type JobSite, type Who, type WorkDays } from "./roster";
 
 export type Site = {
@@ -9,9 +9,10 @@ export type Site = {
   bring: string; contact: string;
 };
 export type SiteInput = { name: string } & Partial<Omit<Site, "id" | "name" | "color">>;
-export type Person = Who & { mobile: string };
-/** A person name that the user must change: it is empty, or an active person has it. An action gives the message to the form. */
-export class NameError extends Error {}
+/** `pin` is 4 digits. No other person has the same PIN. Only the office sees it. */
+export type Person = Who & { mobile: string; pin: string };
+/** A name or a PIN that the user must change: for example, the name is empty or a different person has the PIN. An action gives the message to the form. */
+export class PersonError extends Error {}
 export type Device = { id: number; token: string; label: string; createdAt: string };
 /** `hasPicture` and `fromCrew` are 0 or 1. */
 export type Message = { id: number; channel: "whatsapp" | "sms"; sentAt: string; body: string; hasPicture: number; fromCrew: number };
@@ -88,9 +89,9 @@ export function makeStore(db: DatabaseSync) {
   /** A name for a person: not empty, and no other active person has it. 2 people with one name break "Pick your name" on the crew link. */
   const personName = (name: string, exceptId = 0) => {
     const clean = name.trim();
-    if (!clean) throw new NameError("Type a name for the person.");
+    if (!clean) throw new PersonError("Type a name for the person.");
     const same = sameName(clean, exceptId);
-    if (same) throw new NameError(`There is a "${same.name}" already. Add a letter, for example "${same.name} T".`);
+    if (same) throw new PersonError(`There is a "${same.name}" already. Add a letter, for example "${same.name} T".`);
     return clean;
   };
 
@@ -105,6 +106,17 @@ export function makeStore(db: DatabaseSync) {
         run("DELETE FROM devices");
         return store.tokens();
       });
+    },
+    /**
+     * Puts words that the office chose at the end of the crew link, for example "acg-crew". The old crew link stops.
+     * The words are 4 to 40 small letters and numbers, with "-" between words. It gives `false` and changes nothing for other text.
+     */
+    setCrewWords(words: string): boolean {
+      const clean = words.trim().toLowerCase();
+      // The crew link must not open the office.
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(clean) || clean.length < 4 || clean.length > 40 || store.canWrite(clean)) return false;
+      run("UPDATE settings SET value = ? WHERE key = 'crew_token'", clean);
+      return true;
     },
     /** True for the office link token and for a device that opened the office link. */
     canWrite(token: string | undefined): boolean {
@@ -161,13 +173,23 @@ export function makeStore(db: DatabaseSync) {
     restoreSite: (id: number) => void run("UPDATE sites SET archived = 0 WHERE id = ?", id),
 
     // ----- people -----
-    people: () => all<Person>("SELECT id, name, mobile, leave_from AS leaveFrom, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
-    /** The people with no mobile numbers. The boards and the crew link use this. */
+    people: () => all<Person>("SELECT id, name, mobile, pin, leave_from AS leaveFrom, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
+    /** The people with no mobile numbers and no PINs. The boards and the crew link use this. */
     who: (): Who[] => store.people().map(({ id, name, leaveFrom, leaveUntil }) => ({ id, name, leaveFrom, leaveUntil })),
+    /** A new person gets a random PIN. */
     addPerson: (name: string, mobile = ""): number =>
-      Number(run("INSERT INTO people (name, mobile) VALUES (?, ?)", personName(name), mobile.trim()).lastInsertRowid),
-    updatePerson(id: number, input: { name: string; mobile: string }) {
-      run("UPDATE people SET name = ?, mobile = ? WHERE id = ?", personName(input.name, id), input.mobile.trim(), id);
+      Number(run("INSERT INTO people (name, mobile, pin) VALUES (?, ?, ?)", personName(name), mobile.trim(), newPin(db)).lastInsertRowid),
+    /** With no `pin`, the person keeps the PIN. */
+    updatePerson(id: number, input: { name: string; mobile: string; pin?: string }) {
+      const name = personName(input.name, id);
+      const pin = input.pin?.trim();
+      if (pin !== undefined) {
+        if (!/^\d{4}$/.test(pin)) throw new PersonError("Type a PIN of 4 digits, for example 4821.");
+        // A removed person keeps the PIN, so that PIN is also not free.
+        if (all("SELECT 1 FROM people WHERE pin = ? AND id <> ?", pin, id).length > 0) throw new PersonError(`A different person has the PIN ${pin}. Type a different PIN.`);
+        run("UPDATE people SET pin = ? WHERE id = ?", pin, id);
+      }
+      run("UPDATE people SET name = ?, mobile = ? WHERE id = ?", name, input.mobile.trim(), id);
     },
     archivePerson: (id: number) => void run("UPDATE people SET archived = 1 WHERE id = ?", id),
     /** The people who were removed. The People page can put them back. */
@@ -176,7 +198,7 @@ export function makeStore(db: DatabaseSync) {
     restorePerson(id: number) {
       const name = store.archivedPeople().find((p) => p.id === id)?.name;
       const same = name && sameName(name);
-      if (same) throw new NameError(`There is a "${same.name}" on the team now. Change that name first, for example to "${same.name} T".`);
+      if (same) throw new PersonError(`There is a "${same.name}" on the team now. Change that name first, for example to "${same.name} T".`);
       run("UPDATE people SET archived = 0 WHERE id = ?", id);
     },
     /** Leave from one date to one date. An empty `until` ends the leave. An empty `from` means that the leave started before now. */

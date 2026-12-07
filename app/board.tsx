@@ -2,7 +2,7 @@
 
 import { Link } from "./link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, placeProblems, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
 import { movePerson, setPersonDays, takeOff } from "./actions";
@@ -29,8 +29,8 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
   const [picked, setPicked] = useState(0);
   /** The person that the user drags now. */
   const [dragging, setDragging] = useState<Move | null>(null);
-  /** The name chip that is selected, as "site|date|person", or "". */
-  const [chosen, setChosen] = useState("");
+  /** The person that the user asks to take off a site and day. The confirm window shows while this is set. */
+  const [asking, setAsking] = useState<{ personId: number; site: Site; date: string } | null>(null);
   /** The cell that a drag is above, as "site|date", or "". */
   const [over, setOver] = useState("");
   const [toast, setToast] = useState<ToastData | null>(null);
@@ -163,21 +163,13 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
                         // A click on the empty part of a red cell gives the reason. The person stays picked.
                         onClick={(e) => { if (moving && state === " bad" && e.target === e.currentTarget) say(`${problem(moving, site.id, date)} Nothing changed.`, true); }}
                       >
-                        {chips.map((chip) => {
-                          const id = `${cell}|${chip.personId}`;
-                          const name = nameOf.get(chip.personId);
-                          return (
-                            <Fragment key={chip.personId}>
-                              <button className={`chip ${chip.look}${chosen === id ? " chosen" : ""}`} aria-pressed={chosen === id} onClick={() => setChosen(chosen === id ? "" : id)}
-                                {...dragProps({ personId: chip.personId, from: { siteId: site.id, date } })}>{chip.label}</button>
-                              {chosen === id && (
-                                <button className="put off" onClick={() => { setChosen(""); act(() => takeOff(site.id, chip.personId, date), `${name} is off ${site.name} on ${dayLabel(date)}.`); }}>
-                                  Take {name} off
-                                </button>
-                              )}
-                            </Fragment>
-                          );
-                        })}
+                        {chips.map((chip) => (
+                          // The full name row is the handle for a drag. Only the "×" is a button.
+                          <div key={chip.personId} className={`chip ${chip.look}`} {...dragProps({ personId: chip.personId, from: { siteId: site.id, date } })}>
+                            <span>{chip.label}</span>
+                            <button className="chip-x" aria-label={`Take ${nameOf.get(chip.personId)} off ${site.name} on ${dayLabel(date)}`} onClick={() => setAsking({ personId: chip.personId, site, date })}>&times;</button>
+                          </div>
+                        ))}
                         {pickedName && state === " good" && <button className="put" aria-label={`Put here: ${site.name}, ${dayLabel(date)}`} onClick={() => put({ personId: picked }, site, date)}>Put here</button>}
                       </div>
                     );
@@ -202,11 +194,28 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
           </div>
           <div className="hint">
             {pickedName ? `${pickedName} is picked. Press "Put here" on a site and day.`
-              : 'Drag a name from this list to a site and day. Or click a name, then press "Put here". To move a person, drag the name to a different site or day. To take a person off a site, click the name there.'}
+              : 'Drag a name from this list to a site and day. Or click a name, then press "Put here". To move a person, drag the name to a different site or day. To take a person off a site, press the × next to the name.'}
           </div>
-          <div className="hint">Sample names and sites.</div>
         </aside>
       </div>
+      {asking && (
+        // "Esc" closes the window. A new render gives a new `ref` function, so the window opens only if it is closed.
+        <dialog className="modal" aria-labelledby="ask-title" ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }} onClose={() => setAsking(null)}>
+          <h2 id="ask-title">Take {nameOf.get(asking.personId)} off this site?</h2>
+          <div>{nameOf.get(asking.personId)} will not be on {asking.site.name} on {dayLabel(asking.date)}.</div>
+          <div className="cols-2">
+            <button className="btn mid" onClick={() => setAsking(null)}>Cancel</button>
+            <button
+              className="btn danger mid"
+              onClick={() => {
+                const { personId, site, date } = asking;
+                setAsking(null);
+                act(() => takeOff(site.id, personId, date), `${nameOf.get(personId)} is off ${site.name} on ${dayLabel(date)}.`);
+              }}
+            >Yes, take off</button>
+          </div>
+        </dialog>
+      )}
       {toast && <Toast key={toast.id} text={toast.text} error={toast.error} />}
     </main>
   );

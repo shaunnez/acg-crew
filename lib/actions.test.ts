@@ -47,6 +47,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   replyAs: () => actions.replyAs(form({ person: "1", text: "1" })),
   removeDevice: () => actions.removeDevice(form({ id: "1" })),
   makeNewLinks: () => actions.makeNewLinks(),
+  saveCrewWords: () => actions.saveCrewWords(form({ words: "acg-crew" })),
   saveWorkDays: () => actions.saveWorkDays(form({ day: "0" })),
 };
 /** All data that an action can change, as one text. */
@@ -78,6 +79,14 @@ describe("actions with the office cookie", () => {
     await expect(actions.makeNewLinks()).rejects.toThrow("REDIRECT /access?done=links");
     expect(store().devices().map((d) => d.label)).toEqual(["Sam · Mac · Chrome"]);
     expect(store().canWrite(jar.get("acg_office"))).toBe(true);
+  });
+  it("changes the crew link to the words of the office, and refuses words that are not valid", async () => {
+    jar.set("acg_office", store().tokens().office);
+    const old = store().tokens().crew;
+    await expect(actions.saveCrewWords(form({ words: "a b" }))).rejects.toThrow("REDIRECT /access?error=words");
+    expect(store().tokens().crew).toBe(old);
+    await expect(actions.saveCrewWords(form({ words: " ACG-Crew " }))).rejects.toThrow("REDIRECT /access?done=words");
+    expect(store().tokens().crew).toBe("acg-crew");
   });
   it("saves the work days, and refuses a form with no day", async () => {
     jar.set("acg_office", store().tokens().office);

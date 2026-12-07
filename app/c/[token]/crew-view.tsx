@@ -170,7 +170,6 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
                 <button className="btn amber" disabled={got === gotKey} onClick={() => setGot(gotKey)}>{got === gotKey ? "Got it. Thanks." : "Got it"}</button>
                 {site.address && <a className="btn ghost" href={mapLink(site.address)} target="_blank" rel="noreferrer">Directions</a>}
               </div>
-              <div className="note small">Only your phone remembers this. The office does not see it.</div>
             </div>
           ) : (
             <div className="week-row off">No more shifts for you this week.</div>

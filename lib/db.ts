@@ -1,10 +1,19 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { addDays, DEFAULT_WORK_DAYS, mondayOf, todayIso } from "./roster";
 
 export const newToken = () => randomBytes(16).toString("hex");
+
+/** A random PIN of 4 digits that no person has. A removed person keeps the PIN. */
+export function newPin(db: DatabaseSync): string {
+  const used = new Set((db.prepare("SELECT pin FROM people").all() as { pin: string }[]).map((p) => p.pin));
+  for (;;) {
+    const pin = String(randomInt(10000)).padStart(4, "0");
+    if (!used.has(pin)) return pin;
+  }
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sites (
@@ -14,7 +23,7 @@ CREATE TABLE IF NOT EXISTS sites (
   bring TEXT NOT NULL DEFAULT '', contact TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS people (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL DEFAULT '',
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL DEFAULT '', pin TEXT NOT NULL UNIQUE,
   leave_from TEXT NOT NULL DEFAULT '', leave_until TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS assignments (
@@ -35,15 +44,15 @@ CREATE TABLE IF NOT EXISTS notices (
 `;
 
 /** Change this number when the tables change. */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 /** Fake data for local use. No real people and no real numbers. */
 function seed(db: DatabaseSync) {
   const names = ["Mike", "Tane", "Josh", "Aroha", "Nikau", "Sam", "Liam", "Priya", "Ben", "Dave"];
   const week = mondayOf(todayIso());
-  const addPerson = db.prepare("INSERT INTO people (name, mobile, leave_until) VALUES (?, ?, ?)");
+  const addPerson = db.prepare("INSERT INTO people (name, mobile, pin, leave_until) VALUES (?, ?, ?, ?)");
   names.forEach((name, i) =>
-    addPerson.run(name, name === "Sam" ? "" : `021 555 01${String(i + 1).padStart(2, "0")}`, name === "Nikau" ? addDays(week, 8) : ""),
+    addPerson.run(name, name === "Sam" ? "" : `021 555 01${String(i + 1).padStart(2, "0")}`, newPin(db), name === "Nikau" ? addDays(week, 8) : ""),
   );
   const id = (name: string) => names.indexOf(name) + 1;
 

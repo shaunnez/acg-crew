@@ -3,8 +3,8 @@
 A roster board for a concrete grinding company with about 15 people. It replaces the whiteboard photo that the office sent to the WhatsApp group.
 
 - Live site: https://roster-production-4a61407d.up.railway.app
-- The live site has fake people and fake sites for now.
-- The page "Help" in the app has the guide below, with the same steps.
+- The live site starts with no people and no sites. The office adds the real data.
+- The page "Help" in the app has the guide below, with the same steps and with pictures of each screen.
 
 ## How the site works
 
@@ -23,12 +23,14 @@ There are two links. There are no passwords and no accounts.
 2. Open "Sites". Add each site with a name, an address and a first day.
 3. Open "Settings". Tick the days that the team works.
 
+The app gives each person a PIN of 4 digits. No two people have the same PIN. "Edit" on the page "People" changes it. No screen asks for the PIN yet.
+
 ### Make the roster
 
 1. Open "Week by site" on a computer.
 2. Drag a name from the list "People" to a site and a day.
 3. To move a person, drag the name to a different site or a different day.
-4. To take a person off a site, click the name there. Then press "Take … off".
+4. To take a person off a site, press the × next to the name. Then press "Yes, take off".
 5. If this week is almost the same as last week, press "Copy last week".
 
 While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day. A drop on a red box changes nothing, and a message gives the reason.
@@ -43,11 +45,13 @@ On a phone, "Week by site" shows one day. Press a site, tick the people, then pr
 4. Pick the crew group. Press send.
 
 The crew link always shows the latest roster. Each person can pick a name to see only their own jobs.
+WhatsApp shows a small picture of the board below a message that has the crew link.
 
 ### Keep the links safe
 
 The page "Who can use it" shows the crew link and the devices that can change the roster.
 "Remove" stops one device. "Make new links" stops the old links and signs out all other devices.
+The office can choose the words at the end of the crew link, for example `/c/acg-crew-2027`. A person who guesses the words can see the roster.
 
 ## What is real and what is a test
 
@@ -58,6 +62,7 @@ The page "Who can use it" shows the crew link and the devices that can change th
 | The job messages to each person at 5:00 pm | Test. No message goes to a phone. The fake chat pages show the messages. |
 | "Text the link" on "Who can use it" | Test. No text message goes out. A test page shows the message with the link. |
 | "Save and notify" on a phone | It saves the roster. The notice goes only to the fake group chat. |
+| The PIN of each person | The app keeps it. No screen asks for it yet. |
 
 Real job messages need the WhatsApp API of Meta, with a Meta business account for the company. That work is not started.
 
@@ -91,7 +96,7 @@ The live site is the service `roster` in the Railway project `acg-roster`.
 | Variable | Value on Railway |
 | --- | --- |
 | `ROSTER_DB` | `/app/data/roster.db` |
-| `ROSTER_SEED` | `1`: an empty database gets fake data |
+| `ROSTER_SEED` | `0`: an empty database stays empty |
 | `APP_ORIGIN` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` |
 | `PORT` | `8080` |
 
@@ -105,15 +110,14 @@ No device can change the roster yet. Open this link one time: https://…/o/…
 
 Open that link, type a name and press "Yes, use this device". After that, the line does not show again.
 
-### Start with real data
+### Erase all data and start again
 
-This erases the fake roster. Do it one time, before the company uses the site.
+This erases the roster, the people, the sites and the links. There is no way back.
 
-1. In Railway, set `ROSTER_SEED` to `0`.
-2. Delete the volume `roster-data`. Add a new volume at `/app/data`.
-3. Deploy the service again.
-4. Read the deploy log for the new office link.
-5. Add the real people and the real sites.
+1. In Railway, delete the volume of the service `roster`. Add a new volume at `/app/data`.
+2. Deploy the service again.
+3. Read the deploy log for the new office link.
+4. Add the people and the sites.
 
 ### Limits to know
 
@@ -124,7 +128,7 @@ This erases the fake roster. Do it one time, before the company uses the site.
 ## Access, with no passwords
 
 - Office link `/o/<token>`: asks for a name and one question, then keeps the device signed in. It can change data. The name shows in the list of devices.
-- Crew link `/c/<token>`: shows the roster. It cannot change data and it shows no mobile numbers.
+- Crew link `/c/<token>`: shows the roster. It cannot change data and it shows no mobile numbers. The token is random, or it is the words that the office chose.
 - "Make new links" on the "Who can use it" page stops the old links and signs out all other devices.
 - "Remove" of one device also makes a new office link. The other devices stay signed in.
 
@@ -172,7 +176,7 @@ This runs the type check, the lint, and the unit tests. `npm run build` makes a 
 - `app/actions.ts`: the actions that change data. Each one gets the data from `officeStore` in `lib/auth.ts`, which checks the office cookie. `lib/actions.test.ts` proves this for each action.
 - `app/board.tsx`: the week board for a computer, with the drag and drop.
 - `app/phone-board.tsx`: the week board for a phone.
-- `app/help/page.tsx`: the guide for the office.
+- `app/help/page.tsx`: the guide for the office. Its pictures are in `public/help`. They show the fake data at 1280px and at 390px. Take new pictures when a screen changes.
 - `report/`: pictures from the first design check. The app does not use them.
 
 ## Not done yet
@@ -180,3 +184,4 @@ This runs the type check, the lint, and the unit tests. `npm run build` makes a 
 - Drag and drop on a phone. The week board uses HTML5 drag and drop, which does not work with touch.
 - Real WhatsApp messages to each person.
 - A real text message for the office link.
+- A use for the PIN of each person.

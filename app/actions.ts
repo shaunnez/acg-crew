@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { deviceLabel, officeStore, officeToken, origin, signInDevice } from "@/lib/auth";
 import { isIsoDate, longLabel, mondayOf, todayIso, weekMessage, workDays, WORK_TYPES } from "@/lib/roster";
-import { NameError, type SiteInput, type Store } from "@/lib/store";
+import { PersonError, type SiteInput, type Store } from "@/lib/store";
 import { weekPicture } from "./week-picture";
 
 // Server actions are public endpoints. Each one gets the data from `officeStore`, which checks the office cookie. Each one checks its inputs.
@@ -158,13 +158,13 @@ export async function restoreSite(form: FormData) {
 // ----- people -----
 /** What a people form shows after its action: a line that the action did its work, or an error that the user can fix. */
 export type PersonResult = { ok?: string; error?: string };
-/** Does a change to a person. If the user must change the name, it gives the reason as `error`. */
+/** Does a change to a person. If the user must change the name or the PIN, it gives the reason as `error`. */
 function withName(change: () => void): PersonResult {
   try {
     change();
     return {};
   } catch (error) {
-    if (error instanceof NameError) return { error: error.message };
+    if (error instanceof PersonError) return { error: error.message };
     throw error;
   }
 }
@@ -193,7 +193,7 @@ export async function addPeopleList(form: FormData): Promise<PersonResult> {
 }
 export async function savePerson(form: FormData): Promise<PersonResult> {
   const s = await officeStore();
-  const result = withName(() => s.updatePerson(id(form.get("id")), { name: text(form, "name"), mobile: text(form, "mobile") }));
+  const result = withName(() => s.updatePerson(id(form.get("id")), { name: text(form, "name"), mobile: text(form, "mobile"), pin: form.has("pin") ? text(form, "pin") : undefined }));
   if (result.error) return result;
   s.setLeave(id(form.get("id")), dateOf(form, "leaveFrom"), dateOf(form, "leaveUntil"));
   refresh();
@@ -264,6 +264,12 @@ export async function removeDevice(form: FormData) {
   refresh();
   // This takes "New links are ready" off the page, if it is there.
   redirect("/access");
+}
+/** Puts the words that the office typed at the end of the crew link. The old crew link stops. The address gives the result to the page. */
+export async function saveCrewWords(form: FormData) {
+  const ok = (await officeStore()).setCrewWords(text(form, "words"));
+  refresh();
+  redirect(ok ? "/access?done=words" : "/access?error=words", "replace");
 }
 /** Stops the old links and signs out every other device. This device stays signed in. */
 export async function makeNewLinks() {
