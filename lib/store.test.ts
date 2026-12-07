@@ -28,6 +28,22 @@ describe("move a person", () => {
     expect(on(siteA, MON)).toEqual([p2]);
     expect(on(siteB, TUE)).toEqual([p1]);
   });
+  it("keeps the other site of the person on the new day: the person splits that day", () => {
+    s.assign(siteA, p1, MON);
+    s.assign(siteB, p1, TUE);
+    s.movePerson(p1, { siteId: siteA, date: MON }, { siteId: siteA, date: TUE });
+    expect(on(siteA, TUE)).toEqual([p1]);
+    expect(on(siteB, TUE)).toEqual([p1]);
+  });
+  it("puts a person on a site for many days, and keeps the other sites", () => {
+    s.assign(siteB, p1, MON);
+    s.addPersonDays(p1, siteA, [MON, TUE]);
+    expect(on(siteA, MON)).toEqual([p1]);
+    expect(on(siteA, TUE)).toEqual([p1]);
+    expect(on(siteB, MON)).toEqual([p1]);
+    s.archiveSite(siteB);
+    expect(() => s.addPersonDays(p2, siteB, [MON])).toThrow(/does not exist now/);
+  });
   it("changes nothing if the new site is archived", () => {
     s.assign(siteA, p1, MON);
     s.archiveSite(siteB);
@@ -184,6 +200,23 @@ describe("people names", () => {
     s.updatePerson(other, { name: "Tane T", mobile: "" });
     s.restorePerson(p2);
     expect(s.people().map((p) => p.name)).toEqual(["Mike", "Tane", "Josh", "Tane T"]);
+  });
+});
+
+describe("public holidays", () => {
+  const XMAS_WEEK = "2026-12-21";
+  it("makes each public holiday a day off, until the office chooses to work it", () => {
+    expect(s.holidays([XMAS_WEEK, "2026-12-25", "2026-12-26"]).map((h) => h.name)).toEqual(["Christmas Day", "Boxing Day"]);
+    s.setHolidaysWorked(["2026-12-26", "not a date"]);
+    expect(s.holidaysWorked()).toEqual(["2026-12-26"]);
+    expect(s.holidays(["2026-12-25", "2026-12-26"]).map((h) => h.name)).toEqual(["Christmas Day"]);
+    expect(s.crewWeek(XMAS_WEEK).holidays.map((h) => h.date)).toEqual(["2026-12-25"]);
+  });
+  it("does not copy people to a public holiday", () => {
+    s.assign(siteA, p1, "2026-12-17");
+    s.assign(siteA, p1, "2026-12-18");
+    expect(s.copyLastWeek(XMAS_WEEK)).toBe(1);
+    expect(s.assignments(XMAS_WEEK).map((a) => a.date)).toEqual(["2026-12-24"]);
   });
 });
 

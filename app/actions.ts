@@ -47,6 +47,12 @@ export async function movePerson(personId: number, fromSiteId: number, fromDate:
   s.movePerson(id(personId), { siteId: id(fromSiteId), date: day(fromDate) }, { siteId: id(toSiteId), date: day(toDate) });
   rosterChanged(s);
 }
+/** The desktop board: puts one person on one site for one day or more. The other sites of the person on those days stay. */
+export async function addPersonDays(personId: number, siteId: number, dates: string[]) {
+  const s = await officeStore();
+  s.addPersonDays(id(personId), id(siteId), days(dates));
+  rosterChanged(s);
+}
 /** The planner: puts one person on a site for these days. Site 0 takes the person off all sites on these days. */
 export async function setPersonDays(personId: number, siteId: number, dates: string[]) {
   const s = await officeStore();
@@ -233,6 +239,19 @@ export async function saveWorkTypes(form: FormData) {
   (await officeStore()).setWorkTypes(String(form.get("types") ?? "").split("\n"));
   refresh();
   redirect("/settings?saved=types", "replace");
+}
+
+/**
+ * The page "Settings": the public holidays that the office works. `shown` holds the holidays on the form. `work` holds the ticked ones.
+ * A holiday that is not on the form keeps its choice.
+ */
+export async function saveHolidays(form: FormData) {
+  const s = await officeStore();
+  const shown = form.getAll("shown").map(String);
+  const ticked = form.getAll("work").map(String).filter((d) => shown.includes(d));
+  s.setHolidaysWorked([...s.holidaysWorked().filter((d) => !shown.includes(d)), ...ticked]);
+  rosterChanged(s);
+  redirect("/settings?saved=holidays", "replace");
 }
 
 // ----- sending (mock) and access -----

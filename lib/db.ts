@@ -95,6 +95,8 @@ export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
   setDefault.run("office_token", newToken());
   setDefault.run("work_days", DEFAULT_WORK_DAYS.join(""));
   setDefault.run("work_types", WORK_TYPES.join("\n"));
+  // The public holidays that the office chose to work, as dates with "," between them.
+  setDefault.run("holidays_worked", "");
   const empty = (db.prepare("SELECT COUNT(*) AS n FROM people").get() as { n: number }).n === 0;
   if (options.seed && empty) seed(db);
   return db;

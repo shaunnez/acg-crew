@@ -3,9 +3,9 @@
 import { Link } from "./link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, personColor, placeProblems, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
+import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, personColor, placeProblems, SITE_COLORS, type Assignment, type Holiday, type PlaceProblem, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
-import { movePerson, setPersonDays, takeOff } from "./actions";
+import { addPersonDays, movePerson, takeOff } from "./actions";
 import { Toast, type ToastData } from "./toast";
 
 export type BoardData = {
@@ -15,6 +15,10 @@ export type BoardData = {
   sites: Site[];
   people: Who[];
   assignments: Assignment[];
+  /** The public holidays of the week that the office does not work. */
+  holidays: Holiday[];
+  /** The days that each site needs a crew, as "site|date". */
+  active: string[];
 };
 /** The result of "Copy last week". */
 export type Note = { ok: boolean; text: string };
@@ -23,8 +27,10 @@ type Chip = { label: string; personId: number; look: "normal" | "clash" };
 const tone = (personId: number) => { const { bg, ink } = personColor(personId); return { background: bg, color: ink }; };
 /** A person that the user moves to a site and day. `from` is the cell that the name comes from. A name from the side panel has no `from`. */
 type Move = { personId: number; from?: { siteId: number; date: string } };
+/** What a drop does: "move" takes the person off the cell that the name came from. "add" keeps it. `skipped` gives the reasons for the days that it skips. */
+type Plan = { kind: "move" | "add"; dates: string[]; skipped: string[] };
 
-export function Board({ days, sites, people, assignments, note }: BoardData & { note?: Note }) {
+export function Board({ days, sites, people, assignments, holidays, active, note }: BoardData & { note?: Note }) {
   const router = useRouter();
   /** The id of the person that is picked with a click in the list "People". 0 if nobody is picked. */
   const [picked, setPicked] = useState(0);
@@ -41,6 +47,7 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
   const inClash = new Set(findClashes(assignments).map((c) => `${c.date}|${c.personId}`));
   const leaveOn = (personId: number, date: string) => people.some((p) => p.id === personId && isOnLeave(p, date));
   const onDay = (date: string) => assignments.filter((a) => a.date === date);
+  const holidayOn = (date: string) => holidays.find((h) => h.date === date);
 
   function chipsFor(siteId: number, date: string): Chip[] {
     return onDay(date).filter((a) => a.siteId === siteId).map(({ personId }) => {
@@ -64,24 +71,54 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
     });
   }
 
-  /** Why the person cannot go on this site and day. It gives "" if the person can go. */
-  function problem({ personId, from }: Move, siteId: number, date: string): string {
+  /** Why the person cannot go on this site and day. It gives [] if the person can go. */
+  function problems({ personId, from }: Move, siteId: number, date: string): PlaceProblem[] {
     // The cell that the person leaves is not a clash.
     const others = from ? assignments.filter((a) => !(a.personId === personId && a.siteId === from.siteId && a.date === from.date)) : assignments;
-    return placeProblems([personId], siteId, date, others, people, sites).map((p) => p.text).join(" ");
+    return placeProblems([personId], siteId, date, others, people, sites, holidays);
   }
   const isFrom = (move: Move | null, siteId: number, date: string) => move?.from?.siteId === siteId && move.from.date === date;
-  /** Puts a person on a site and day, if the person is free on that day. If not, a toast gives the reason. */
-  function put(move: Move, site: Site, date: string) {
-    // A drop on the cell that the name came from changes nothing.
-    if (isFrom(move, site.id, date)) return;
-    const why = problem(move, site.id, date);
-    if (why) return say(`${why} Nothing changed.`, true);
-    setPicked(0);
+  /** Puts the person on each of these days that the person can go. A day with the person on this site already is not a problem. */
+  function addPlan(personId: number, siteId: number, targets: string[]): Plan {
+    const checked = targets.map((date) => ({ date, found: problems({ personId }, siteId, date) }));
+    return {
+      kind: "add",
+      dates: checked.filter((c) => c.found.length === 0).map((c) => c.date),
+      skipped: checked.flatMap((c) => c.found.filter((p) => !p.here).map((p) => p.text)),
+    };
+  }
+  /**
+   * A drop on a cell. A name from a different site moves to this cell. A name from the people list goes on this cell.
+   * A name from this site on a different day fills the days from that day to this day, so a drag along a row fills the week.
+   */
+  function cellPlan(move: Move, siteId: number, date: string): Plan {
     const { personId, from } = move;
+    if (from && from.siteId !== siteId) {
+      const found = problems(move, siteId, date).map((p) => p.text);
+      return { kind: "move", dates: found.length > 0 ? [] : [date], skipped: found };
+    }
+    if (!from) return addPlan(personId, siteId, [date]);
+    const [a, b] = [days.indexOf(from.date), days.indexOf(date)];
+    return addPlan(personId, siteId, a < b ? days.slice(a + 1, b + 1) : days.slice(b, a));
+  }
+  /** A drop on a site name: the person goes on the days of this week that the site needs a crew. A site with no such days gets all the days. */
+  function weekPlan(personId: number, siteId: number): Plan {
+    const needed = days.filter((d) => active.includes(`${siteId}|${d}`));
+    return addPlan(personId, siteId, needed.length > 0 ? needed : days);
+  }
+  /** Does what the plan says. If the plan has no day, a toast gives the reasons. */
+  function run(plan: Plan, personId: number, site: Site, from?: Move["from"]) {
     const name = nameOf.get(personId);
-    if (from) act(() => movePerson(personId, from.siteId, from.date, site.id, date), `${name} moved to ${site.name} on ${dayLabel(date)}.`);
-    else act(() => setPersonDays(personId, site.id, [date]), `${name} is on ${site.name} on ${dayLabel(date)}.`);
+    if (plan.dates.length === 0) return say(`${plan.skipped.join(" ") || `${name} is already on ${site.name} on those days.`} Nothing changed.`, true);
+    setPicked(0);
+    const skipped = plan.skipped.length > 0 ? ` Not on the other days: ${plan.skipped.join(" ")}` : "";
+    const when = plan.dates.map(dayLabel).join(", ");
+    if (plan.kind === "move" && from) act(() => movePerson(personId, from.siteId, from.date, site.id, plan.dates[0]), `${name} moved to ${site.name} on ${when}.`);
+    else act(() => addPersonDays(personId, site.id, plan.dates), `${name} is on ${site.name} on ${when}.${skipped}`);
+  }
+  /** A drop or a "Put here" on a cell. A drop on the cell that the name came from changes nothing. */
+  function put(move: Move, site: Site, date: string) {
+    if (!isFrom(move, site.id, date)) run(cellPlan(move, site.id, date), move.personId, site, move.from);
   }
   /** The props that let the user drag a name to a cell. */
   const dragProps = (move: Move) => ({
@@ -99,12 +136,13 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
   /** The work days of this week that a person has no site and no leave. */
   function freeText(p: Who): string {
     if (days.every((d) => isOnLeave(p, d))) return `On leave to ${longLabel(p.leaveUntil)}`;
-    const free = days.filter((d) => !isOnLeave(p, d) && !assignments.some((a) => a.personId === p.id && a.date === d));
+    const free = days.filter((d) => !isOnLeave(p, d) && !holidayOn(d) && !assignments.some((a) => a.personId === p.id && a.date === d));
     return free.length === days.length ? "Free all week" : free.length === 0 ? "No free day" : `Free ${free.map(dayName).join(", ")}`;
   }
-  /** One day of a person, for the small box below the name: free, on a site, or on leave. */
+  /** One day of a person, for the small box below the name: free, on a site, on leave, or a public holiday. */
   function dayBox(p: Who, date: string): { look: "free" | "on" | "leave"; text: string } {
     if (isOnLeave(p, date)) return { look: "leave", text: "on leave" };
+    if (holidayOn(date)) return { look: "leave", text: "public holiday" };
     const on = onDay(date).filter((a) => a.personId === p.id).map((a) => sites.find((s) => s.id === a.siteId)?.name);
     return on.length > 0 ? { look: "on", text: `on ${on.join(" and ")}` } : { look: "free", text: "free" };
   }
@@ -118,6 +156,11 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
       ) : (
         <div className="strip ok">No clashes this week.</div>
       )}
+      {holidays.length > 0 && (
+        <div className="strip note">
+          <span>Public holiday: {holidays.map((h) => `${dayLabel(h.date)} (${h.name})`).join(", ")}. Nobody works on it. To work on it, open <Link href="/settings">Settings</Link>.</span>
+        </div>
+      )}
 
       {/* The people stay in view while the page scrolls. So a drag to each site and day is short. */}
       <section className="people-bar" aria-label="People">
@@ -125,7 +168,7 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
           <h2>People · {people.length}</h2>
           <span className="hint">
             {pickedName ? `${pickedName} is picked. Press "Put here" on a site and day.`
-              : 'Drag a name to a site and day. Or click a name, then press "Put here". To take a person off a site, press the × next to the name. Below each name, a green box is a free day and a red box is a day on a site.'}
+              : 'Drag a name to a site and day. Drag a name to a site name to put the person on all the days of that site. To fill more days, drag a name along its row to the last day. Or click a name, then press "Put here". To take a person off a site, press the × next to the name. Below each name, a green box is a free day and a red box is a day on a site.'}
           </span>
         </div>
         <div className="people-list">
@@ -152,28 +195,49 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
           <div className="grid" style={{ "--days": days.length } as React.CSSProperties}>
             <div className="grid-row grid-head">
               <div className="corner">Site</div>
-              {days.map((date) => <div key={date} className="day-head">{dayLabel(date)}</div>)}
+              {days.map((date) => (
+                <div key={date} className={`day-head${holidayOn(date) ? " holiday" : ""}`}>{dayLabel(date)}{holidayOn(date) && <span className="holiday-name">{holidayOn(date)!.name}</span>}</div>
+              ))}
             </div>
-            {sites.map((site, row) => (
+            {sites.map((site, row) => {
+              const live = days.some((d) => active.includes(`${site.id}|${d}`));
+              const head = `${site.id}|week`;
+              const week = moving ? weekPlan(moving.personId, site.id) : null;
+              return (
               <div key={site.id} className="grid-row sites">
-                <div className="site-head">
+                <div
+                  className={`site-head${live ? " live" : ""}${week ? (week.dates.length > 0 ? " good" : " bad") : ""}${over === head ? " over" : ""}`}
+                  style={{ "--site": SITE_COLORS[site.color].dot } as React.CSSProperties}
+                  onDragEnter={(e) => dragOver(e, head)}
+                  onDragOver={(e) => dragOver(e, head)}
+                  onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((now) => (now === head ? "" : now)); }}
+                  onDrop={(e) => { e.preventDefault(); setOver(""); setDragging(null); if (dragging) run(weekPlan(dragging.personId, site.id), dragging.personId, site); }}
+                >
                   <div className="name">
                     <span className="dot" style={{ background: SITE_COLORS[site.color].dot }} />
                     {/* The name opens the site, to change it or archive it. */}
                     <Link href={`/sites?edit=${site.id}&week=${days[0]}`}>{site.name}</Link>
                   </div>
                   <div className="job">{[site.work, site.startTime, site.shift === "night" && "Night shift"].filter(Boolean).join(" · ")}</div>
+                  {live && <div className="live-tag">Needs a crew this week</div>}
+                  {pickedName && week && week.dates.length > 0 && (
+                    <button className="put" aria-label={`Put ${pickedName} on ${site.name} for the week`} onClick={() => run(week, picked, site)}>Put on all days</button>
+                  )}
                 </div>
                 {days.map((date, col) => {
                   const chips = cells[row][col];
                   const cell = `${site.id}|${date}`;
+                  const holiday = !!holidayOn(date);
+                  // A day that the site needs a crew lights up in the colour of the site.
+                  const needed = active.includes(cell);
                   // While the user moves a person, each cell shows if the person can go there.
-                  const state = !moving || isFrom(moving, site.id, date) ? "" : problem(moving, site.id, date) ? " bad" : " good";
+                  const plan = moving && !isFrom(moving, site.id, date) ? cellPlan(moving, site.id, date) : null;
+                  const state = !plan ? "" : plan.dates.length > 0 ? " good" : " bad";
                   return (
                     <div
                       key={date}
-                      className={`cell${chips.length === 0 ? " empty" : ""}${state}${over === cell ? " over" : ""}`}
-                      style={chips.length > 0 ? { background: SITE_COLORS[site.color].tint } : undefined}
+                      className={`cell${chips.length === 0 ? " empty" : ""}${holiday ? " holiday" : ""}${needed && chips.length === 0 ? " needed" : ""}${state}${over === cell ? " over" : ""}`}
+                      style={!holiday && (chips.length > 0 || needed) ? { background: SITE_COLORS[site.color].tint } : undefined}
                       onDragEnter={(e) => dragOver(e, cell)}
                       onDragOver={(e) => dragOver(e, cell)}
                       // The drag can go to a chip in this cell. Then it is not out of the cell.
@@ -181,7 +245,7 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
                       // A drag of other things, for example of a link, is not a person.
                       onDrop={(e) => { e.preventDefault(); setOver(""); setDragging(null); if (dragging) put(dragging, site, date); }}
                       // A click on the empty part of a red cell gives the reason. The person stays picked.
-                      onClick={(e) => { if (moving && state === " bad" && e.target === e.currentTarget) say(`${problem(moving, site.id, date)} Nothing changed.`, true); }}
+                      onClick={(e) => { if (plan && state === " bad" && e.target === e.currentTarget) say(`${plan.skipped.join(" ")} Nothing changed.`, true); }}
                     >
                       {chips.map((chip) => (
                         // The full name row is the handle for a drag. Only the "×" is a button.
@@ -190,12 +254,14 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
                           <button className="chip-x" aria-label={`Take ${nameOf.get(chip.personId)} off ${site.name} on ${dayLabel(date)}`} onClick={() => setAsking({ personId: chip.personId, site, date })}>&times;</button>
                         </div>
                       ))}
+                      {chips.length === 0 && !plan && (holiday ? <span className="cell-note">Public holiday</span> : needed && <span className="cell-note">Needs crew</span>)}
                       {pickedName && state === " good" && <button className="put" aria-label={`Put here: ${site.name}, ${dayLabel(date)}`} onClick={() => put({ personId: picked }, site, date)}>Put here</button>}
                     </div>
                   );
                 })}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

@@ -145,9 +145,12 @@ function personDays(assignments: Assignment[]): Clash[] {
   return [...byKey.values()];
 }
 
-/** A person on two or more sites on the same day. */
+/** A person can split a day between 2 sites. More than that is too many. */
+export const MAX_SITES_A_DAY = 2;
+
+/** A person on more sites on the same day than `MAX_SITES_A_DAY`. */
 export function findClashes(assignments: Assignment[]): Clash[] {
-  return personDays(assignments).filter((c) => c.siteIds.length > 1);
+  return personDays(assignments).filter((c) => c.siteIds.length > MAX_SITES_A_DAY);
 }
 
 /** A person who is on a site on a day of leave. */
@@ -175,19 +178,24 @@ export function clashText(assignments: Assignment[], people: Who[], sites: { id:
 export type PlaceProblem = { text: string; here: boolean };
 
 /**
- * The week board uses this before it puts people on a site and day. It gives one sentence for each person who is on leave
- * or is on a site on that day. It gives [] if all the people can go.
+ * The week board uses this before it puts people on a site and day. A day that is a public holiday gives one sentence.
+ * Then it gives one sentence for each person who is on leave, is on this site already, or is on 2 sites already on that day.
+ * A person on one other site can go: the person splits the day. It gives [] if all the people can go.
  */
-export function placeProblems(personIds: number[], siteId: number, date: string, assignments: Assignment[], people: Who[], sites: { id: number; name: string }[]): PlaceProblem[] {
+export function placeProblems(
+  personIds: number[], siteId: number, date: string, assignments: Assignment[], people: Who[], sites: { id: number; name: string }[], holidays: Holiday[] = [],
+): PlaceProblem[] {
+  const holiday = holidays.find((h) => h.date === date);
+  if (holiday) return [{ text: `${dayLabel(date)} is a public holiday: ${holiday.name}. To work on it, open "Settings".`, here: false }];
   const siteOf = namesById(sites);
   return personIds.flatMap((id): PlaceProblem[] => {
     const person = people.find((p) => p.id === id);
     if (!person) return [];
     if (isOnLeave(person, date)) return [{ text: `${person.name} is on leave on ${dayLabel(date)}.`, here: false }];
     const on = assignments.filter((a) => a.personId === id && a.date === date).map((a) => a.siteId);
-    if (on.length === 0) return [];
-    const here = on.includes(siteId);
-    return [{ text: `${person.name} is already on ${here ? "this site" : on.map((s) => siteOf.get(s)).join(" and ")} on ${dayLabel(date)}.`, here }];
+    if (on.includes(siteId)) return [{ text: `${person.name} is already on this site on ${dayLabel(date)}.`, here: true }];
+    if (on.length < MAX_SITES_A_DAY) return [];
+    return [{ text: `${person.name} is already on ${on.map((s) => siteOf.get(s)).join(" and ")} on ${dayLabel(date)}. A person can be on ${MAX_SITES_A_DAY} sites in a day.`, here: false }];
   });
 }
 
@@ -267,6 +275,87 @@ export function personBars(days: string[], mine: Assignment[], person: Pick<Who,
 export function workDays(first: string, count: number, work: WorkDays): string[] {
   const days = [isWorkDay(first, work) ? first : nextWorkDay(first, work)];
   while (days.length < count) days.push(nextWorkDay(days[days.length - 1], work));
+  return days;
+}
+
+// ----- public holidays of New Zealand, with Auckland Anniversary Day -----
+export type Holiday = { date: string; name: string };
+
+/**
+ * The date of Matariki is set by law for each year (Te Kāhui o Matariki Public Holiday Act 2022, Schedule 1).
+ * Employment New Zealand confirms the dates for 2026 and 2027. Make sure that the other dates agree with the Act.
+ */
+const MATARIKI: Record<number, string> = {
+  2022: "06-24", 2023: "07-14", 2024: "06-28", 2025: "06-20", 2026: "07-10", 2027: "06-25", 2028: "07-14", 2029: "07-06",
+  2030: "06-21", 2031: "07-11", 2032: "07-02", 2033: "06-24", 2034: "07-07", 2035: "06-29", 2036: "07-18", 2037: "07-10",
+  2038: "06-25", 2039: "07-15", 2040: "07-06", 2041: "07-19", 2042: "07-11", 2043: "07-03", 2044: "06-24", 2045: "07-07",
+  2046: "06-29", 2047: "07-19", 2048: "07-03", 2049: "06-25", 2050: "07-15", 2051: "06-30", 2052: "06-21",
+};
+
+/** Easter Sunday, by the Gregorian rule ("Anonymous Gregorian algorithm"). */
+function easterSunday(year: number): string {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+const isWeekend = (iso: string) => [0, 6].includes(utc(iso).getUTCDay());
+/** The first Monday on or after `iso`. */
+const mondayFrom = (iso: string) => addDays(iso, (8 - utc(iso).getUTCDay()) % 7);
+
+/**
+ * The public holidays of one year. A holiday on a Saturday or a Sunday stays on that day, for people who work that day.
+ * The law also gives the next free weekday as the day off for the other people, so that day is a holiday too: "(moved)".
+ */
+export function nzHolidays(year: number): Holiday[] {
+  const list: Holiday[] = [];
+  const add = (date: string, name: string) => list.push({ date, name });
+  /** Holidays on days next to each other. A day on the weekend moves to the next weekday that has no holiday. */
+  function withMoves(first: string, names: string[]) {
+    let free = addDays(first, names.length);
+    names.forEach((name, n) => {
+      const date = addDays(first, n);
+      add(date, name);
+      if (!isWeekend(date)) return;
+      while (isWeekend(free)) free = addDays(free, 1);
+      add(free, `${name} (moved)`);
+      free = addDays(free, 1);
+    });
+  }
+  const easter = easterSunday(year);
+  // Auckland Anniversary Day is the Monday that is nearest to 29 January.
+  const jan29 = `${year}-01-29`;
+  const toMonday = (8 - utc(jan29).getUTCDay()) % 7;
+  withMoves(`${year}-01-01`, ["New Year's Day", "Day after New Year's Day"]);
+  add(addDays(jan29, toMonday > 3 ? toMonday - 7 : toMonday), "Auckland Anniversary Day");
+  withMoves(`${year}-02-06`, ["Waitangi Day"]);
+  add(addDays(easter, -2), "Good Friday");
+  add(addDays(easter, 1), "Easter Monday");
+  withMoves(`${year}-04-25`, ["Anzac Day"]);
+  add(mondayFrom(`${year}-06-01`), "King's Birthday");
+  if (MATARIKI[year]) add(`${year}-${MATARIKI[year]}`, "Matariki");
+  add(addDays(mondayFrom(`${year}-10-01`), 21), "Labour Day");
+  withMoves(`${year}-12-25`, ["Christmas Day", "Boxing Day"]);
+  return list.sort((x, y) => x.date.localeCompare(y.date));
+}
+
+/** The public holidays on these days. `worked` holds the holidays that the office chose to work. They are not in the list. */
+export function holidaysOn(days: string[], worked: string[]): Holiday[] {
+  const years = [...new Set(days.map((d) => Number(d.slice(0, 4))))];
+  return years.flatMap(nzHolidays).filter((h) => days.includes(h.date) && !worked.includes(h.date));
+}
+
+/**
+ * The days that a site needs a crew: "Days on site" work days from "First day". A public holiday that the office does not work
+ * is not one of them. It gives [] for a site with no first day.
+ */
+export function activeDays(site: { firstDay: string; days: number }, work: WorkDays, worked: string[]): string[] {
+  if (!isIsoDate(site.firstDay) || site.days < 1) return [];
+  const days: string[] = [];
+  for (let d = workDays(site.firstDay, 1, work)[0]; days.length < site.days; d = nextWorkDay(d, work)) {
+    if (holidaysOn([d], worked).length === 0) days.push(d);
+  }
   return days;
 }
 

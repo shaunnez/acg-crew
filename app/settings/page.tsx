@@ -1,15 +1,23 @@
-import { WEEK } from "@/lib/roster";
+import { addDays, isWorkDay, longLabel, nzHolidays, todayIso, WEEK } from "@/lib/roster";
 import { store } from "@/lib/store";
-import { saveWorkDays, saveWorkTypes } from "../actions";
+import { saveHolidays, saveWorkDays, saveWorkTypes } from "../actions";
 import { OfficeShell } from "../office-shell";
 import { SubmitButton } from "../submit-button";
 
 export const metadata = { title: "Settings · ACG roster" };
 
-/** `result` is from the address: "saved" after a save of the days, "days" after a save with no day ticked, "types" after a save of the types of work. */
-function WorkDays({ result }: { result?: "saved" | "days" | "types" }) {
+/**
+ * `result` is from the address: "saved" after a save of the days, "days" after a save with no day ticked, "types" after a save of the types of work,
+ * "holidays" after a save of the public holidays.
+ */
+function WorkDays({ result }: { result?: "saved" | "days" | "types" | "holidays" }) {
   const work = store().workDays();
   const types = store().workTypes();
+  const worked = store().holidaysWorked();
+  // The public holidays of the next 12 months that are on a work day.
+  const today = todayIso();
+  const year = Number(today.slice(0, 4));
+  const holidays = [...nzHolidays(year), ...nzHolidays(year + 1)].filter((h) => h.date >= today && h.date < addDays(today, 365) && isWorkDay(h.date, work));
   return (
     <main className="page">
       <div className="card-row">
@@ -46,6 +54,27 @@ function WorkDays({ result }: { result?: "saved" | "days" | "types" }) {
           {result === "types" && <div className="strip ok" role="status">Saved. The site form has {types.length} {types.length === 1 ? "type" : "types"} of work.</div>}
           <SubmitButton className="btn primary big">Save types of work</SubmitButton>
         </form>
+        <form className="card" action={saveHolidays}>
+          <div>
+            <h1>Public holidays</h1>
+            <div className="sub">Nobody works on a public holiday. The board does not let you put people on it. To work on a holiday, tick it and save.</div>
+          </div>
+          <fieldset className="field" style={{ border: 0, margin: 0, padding: 0 }}>
+            <legend className="label" style={{ padding: 0, marginBottom: 6 }}>We work on these days</legend>
+            <div className="stack">
+              {holidays.map((h) => (
+                <label key={`${h.date}|${h.name}`} className="pill">
+                  <input type="hidden" name="shown" value={h.date} />
+                  <input type="checkbox" name="work" value={h.date} defaultChecked={worked.includes(h.date)} />
+                  <span>{longLabel(h.date)} · {h.name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="muted small">A holiday on a weekend also gives a weekday off: &quot;(moved)&quot;. If your crew works that weekend day, tick the one that you work.</div>
+          {result === "holidays" && <div className="strip ok" role="status">Saved. {worked.length > 0 ? "The board lets you put people on the ticked holidays." : "Nobody works on a public holiday."}</div>}
+          <SubmitButton className="btn primary big">Save public holidays</SubmitButton>
+        </form>
       </div>
     </main>
   );
@@ -53,5 +82,5 @@ function WorkDays({ result }: { result?: "saved" | "days" | "types" }) {
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { saved, error } = await searchParams;
-  return <OfficeShell active="settings"><WorkDays result={error === "days" ? "days" : saved === "types" ? "types" : saved ? "saved" : undefined} /></OfficeShell>;
+  return <OfficeShell active="settings"><WorkDays result={error === "days" ? "days" : saved === "types" || saved === "holidays" ? saved : saved ? "saved" : undefined} /></OfficeShell>;
 }

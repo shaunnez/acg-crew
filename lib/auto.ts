@@ -5,11 +5,11 @@ import { store } from "./store";
 export const SEND_HOUR = 17;
 export const SEND_TIME = "5:00 pm";
 
-/** From 5:00 pm, sends the jobs for the next day. A person gets the job one time only. A day that is not a work day has no roster. */
+/** From 5:00 pm, sends the jobs for the next day. A person gets the job one time only. A day that is not a work day or is a public holiday has no roster. */
 export function sendDueJobs(now: Date): number {
   const tomorrow = addDays(todayIso(now), 1);
   const s = store();
-  if (hourOf(now) < SEND_HOUR || !isWorkDay(tomorrow, s.workDays())) return 0;
+  if (hourOf(now) < SEND_HOUR || !isWorkDay(tomorrow, s.workDays()) || s.holidays([tomorrow]).length > 0) return 0;
   const told = new Set(s.notices(tomorrow).map((n) => n.personId));
   // `sendJobs` sends again to people with no reply. The clock must not do that each minute.
   return told.size > 0 ? 0 : s.sendJobs(tomorrow);

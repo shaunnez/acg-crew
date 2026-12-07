@@ -29,6 +29,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   takeOff: () => actions.takeOff(1, 1, MON),
   movePerson: () => actions.movePerson(1, 1, MON, 2, MON),
   setPersonDays: () => actions.setPersonDays(1, 2, [MON]),
+  addPersonDays: () => actions.addPersonDays(1, 2, [MON]),
   swapDays: () => actions.swapDays(1, 4, [MON]),
   addJob: () => actions.addJob(form({ person: "1", site: "2", firstDay: MON, days: "2", week: MON })),
   setLeave: () => actions.setLeave(form({ person: "1", leaveUntil: "2026-12-20", week: MON })),
@@ -50,6 +51,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   saveCrewWords: () => actions.saveCrewWords(form({ words: "acg-crew" })),
   saveWorkDays: () => actions.saveWorkDays(form({ day: "0" })),
   saveWorkTypes: () => actions.saveWorkTypes(form({ types: "Coating" })),
+  saveHolidays: () => actions.saveHolidays(form({ shown: "2026-12-25", work: "2026-12-25" })),
 };
 /** All data that an action can change, as one text. */
 const dump = () =>
@@ -113,6 +115,16 @@ describe("actions with the office cookie", () => {
     expect(store().sites().find((s) => s.name === "No type site")).toMatchObject({ work: "", bring: "Knee pads", contact: "Ask for Pat" });
     expect(store().workTypes()).toHaveLength(3);
   });
+  it("saves the public holidays that the office works, and keeps the choice of a holiday that is not on the form", async () => {
+    jar.set("acg_office", store().tokens().office);
+    store().setHolidaysWorked(["2025-12-25"]);
+    const holidays = new FormData();
+    for (const d of ["2026-12-25", "2026-12-26"]) holidays.append("shown", d);
+    holidays.append("work", "2026-12-26");
+    await expect(actions.saveHolidays(holidays)).rejects.toThrow("REDIRECT /settings?saved=holidays");
+    expect(store().holidaysWorked()).toEqual(["2025-12-25", "2026-12-26"]);
+    store().setHolidaysWorked([]);
+  });
   it("saves the work days, and refuses a form with no day", async () => {
     jar.set("acg_office", store().tokens().office);
     const days = new FormData();
@@ -125,7 +137,8 @@ describe("actions with the office cookie", () => {
   });
   it("copies last week one time, and gives the number of new places to the board", async () => {
     jar.set("acg_office", store().tokens().office);
-    store().assign(1, 1, "2027-05-31");
+    // A Tuesday. The Monday after it is a public holiday, which the copy skips.
+    store().assign(1, 1, "2027-06-01");
     await expect(actions.copyLastWeek(form({ week: "2027-06-07" }))).rejects.toThrow("REDIRECT /?week=2027-06-07&copied=1");
     await expect(actions.copyLastWeek(form({ week: "2027-06-07" }))).rejects.toThrow("REDIRECT /?week=2027-06-07&copied=0");
   });

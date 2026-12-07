@@ -22,6 +22,9 @@ There are two links. There are no passwords and no accounts.
 1. Open "People". Add each person with a name and a mobile number.
 2. Open "Sites". Add each site with a name, an address and a first day.
 3. Open "Settings". Tick the days that the team works.
+4. In "Settings", look at the list "Public holidays". Nobody works on a public holiday. Tick a holiday only if the team works on it.
+
+The app knows the public holidays of New Zealand and Auckland Anniversary Day. A holiday on a weekend also gives a weekday off, marked "(moved)".
 
 The app gives each person a PIN of 4 digits. No two people have the same PIN. "Edit" on the page "People" changes it. The person types the PIN one time on the crew link.
 
@@ -31,12 +34,15 @@ The site form has one button for each type of work. "Other" lets the user type a
 
 1. Open "Week by site" on a computer.
 2. Drag a name from the list "People" above the board to a site and a day.
-3. To move a person, drag the name to a different site or a different day.
-4. To take a person off a site, press the × next to the name. Then press "Yes, take off".
-5. If this week is almost the same as last week, press "Copy last week".
+3. To put a person on all the days of a site, drag the name to the site name.
+4. To fill more days on one site, drag a name on the board along its row to the last day.
+5. To move a person to a different site, drag the name to that site.
+6. To take a person off a site, press the × next to the name. Then press "Yes, take off".
+7. If this week is almost the same as last week, press "Copy last week". It does not copy to a public holiday.
 
 Each person has a colour. Below each name in the list "People", a green box is a free day and a red box is a day on a site.
-While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day. A drop on a red box changes nothing, and a message gives the reason.
+While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave, is on 2 sites already, or that the day is a public holiday. A drop on a red box changes nothing, and a message gives the reason.
+A person can be on 2 sites on one day. The days that a site needs a crew ("First day" and "Days on site") are in the colour of the site.
 
 On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify". Then press "Open WhatsApp" to tell the group.
 
@@ -47,8 +53,8 @@ On a phone, "Week by site" shows one day. Press a site, tick the people, then pr
 3. Press "Open WhatsApp". WhatsApp opens with the message and the crew link.
 4. In WhatsApp, press send.
 
-The crew link always shows the latest roster. It asks for the PIN one time. Then it opens "My week", with the jobs of that person. "All sites" shows all people.
-The PIN tells the app which person looks. It hides nothing: each person with the crew link can open "All sites".
+The crew link always shows the latest roster. It opens "Week": all sites and all people for the week, with no PIN. "All sites" shows one day with the addresses.
+"My week" shows the jobs of one person. It asks for the PIN one time. The PIN tells the app which person looks. It hides nothing.
 WhatsApp shows a small picture of the board below a message that has the crew link.
 
 ### Keep the links safe

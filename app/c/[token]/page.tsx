@@ -35,7 +35,7 @@ export default async function CrewPage(props: Props) {
   return (
     <CrewView
       week={crewWeek} days={days} today={today} token={token} firstWeek={firstWeek} lastWeek={lastWeek}
-      tab={asked.tab === "all" ? "all" : "mine"} day={days.find((d) => d === asked.day)}
+      tab={asked.tab === "all" || asked.tab === "mine" ? asked.tab : "week"} day={days.find((d) => d === asked.day)}
     />
   );
 }

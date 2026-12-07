@@ -61,6 +61,7 @@ export default function HelpPage() {
             'Open "People". Type a name and a mobile number. Press "Add person". Do this for each person.',
             'Open "Sites". Type the site name, the address and the first day. Choose the type of work. Press "Save site". Do this for each site.',
             'Open "Settings". Tick the days that your team works. Press "Save work days".',
+            'In "Settings", the list "Public holidays" shows the holidays of the next 12 months. Nobody works on them. To work on a holiday, tick it and press "Save public holidays".',
           ]} shots={[
             { file: "people", text: 'The page "People". The form "Add a person" is on the right.' },
             { file: "sites", text: 'The page "Sites".' },
@@ -78,17 +79,23 @@ export default function HelpPage() {
           <Part title="2. Make the roster on a computer" steps={[
             'Open "Week by site". Use the arrows at the top to change the week.',
             'Drag a name from the list "People" above the board to a site and a day.',
-            "To move a person, drag the name to a different site or a different day.",
+            "To put a person on all the days of a site, drag the name to the site name on the left.",
+            "To fill more days on one site, drag a name on the board along its row to the last day.",
+            "To move a person to a different site, drag the name to that site.",
             'To take a person off a site, press the × next to the name. Then press "Yes, take off".',
             'If this week is almost the same as last week, press "Copy last week". Then change what is different.',
           ]} shots={[
-            { file: "board", text: 'The page "Week by site". The list "People" is above the board. Each person has a colour. A name with an amber ring shows a clash.' },
+            { file: "board", text: 'The page "Week by site". The list "People" is above the board. Each person has a colour. The days that a site needs a crew are in the colour of the site.' },
             { file: "board-pick", text: 'If you cannot drag, click a name in the list "People". Here, Dave is picked. Press "Put here" on a site and day.' },
             { file: "board-take-off", text: "The × next to a name asks one question before it takes the person off." },
           ]}>
             <div className="panel">
-              While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day.
+              While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave, is on 2 sites already, or that the day is a public holiday.
               If you drop the name on a red box, nothing changes. A message at the bottom gives the reason.
+            </div>
+            <div className="panel">
+              A person can be on 2 sites on one day, for example a morning job and an afternoon job. Each site shows its own start time.
+              The days that a site needs a crew are in the colour of the site. They come from &quot;First day&quot; and &quot;Days on site&quot; on the site form. An empty day that needs a crew says &quot;Needs crew&quot;.
             </div>
             <div className="panel">
               Below each name in the list &quot;People&quot; there is one small box for each day. A green box shows a free day. A red box shows a day on a site. A grey box shows leave.
@@ -122,11 +129,12 @@ export default function HelpPage() {
 
           <Part title="5. What the crew sees" steps={[
             "The person opens the link from the WhatsApp group.",
-            'The first time, the person types their PIN and presses "Show my week". The phone remembers the person.',
-            '"My week" shows first: the next shift and the other jobs of that person.',
-            '"All sites" shows each site for a day, with the people and the start time.',
+            '"Week" shows first: all sites and all people for the whole week. It needs no PIN.',
+            '"My week" shows the next shift and the other jobs of one person. The first time, the person types their PIN. The phone remembers the person.',
+            '"All sites" shows each site for a day, with the people, the start time and the address.',
           ]} shots={[
-            { file: "crew-pin", text: "The first time: the PIN.", phone: true },
+            { file: "crew-week", text: '"Week": all sites for the whole week. No PIN.', phone: true },
+            { file: "crew-pin", text: '"My week" the first time: the PIN.', phone: true },
             { file: "crew-mine", text: '"My week" for one person.', phone: true },
             { file: "crew-all", text: '"All sites" for one day.', phone: true },
           ]}>

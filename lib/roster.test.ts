@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS, contrast, personColor, waLink, waNumber } from "./roster";
+import { activeDays, holidaysOn, nzHolidays, addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS, contrast, personColor, waLink, waNumber } from "./roster";
 
 /** Monday to Saturday. */
 const SIX = DEFAULT_WORK_DAYS;
@@ -44,13 +44,20 @@ describe("dates", () => {
 });
 
 describe("findClashes", () => {
-  it("reports a person on two sites on the same day", () => {
+  it("reports a person on three sites on the same day", () => {
     const clashes = findClashes([
       { siteId: 1, personId: 7, date: "2026-12-11" },
       { siteId: 2, personId: 7, date: "2026-12-11" },
+      { siteId: 3, personId: 7, date: "2026-12-11" },
       { siteId: 1, personId: 8, date: "2026-12-11" },
     ]);
-    expect(clashes).toEqual([{ personId: 7, date: "2026-12-11", siteIds: [1, 2] }]);
+    expect(clashes).toEqual([{ personId: 7, date: "2026-12-11", siteIds: [1, 2, 3] }]);
+  });
+  it("does not report a person who splits a day between two sites", () => {
+    expect(findClashes([
+      { siteId: 1, personId: 7, date: "2026-12-11" },
+      { siteId: 2, personId: 7, date: "2026-12-11" },
+    ])).toEqual([]);
   });
   it("does not report the same person on different days", () => {
     expect(findClashes([
@@ -65,7 +72,7 @@ describe("the warning strip", () => {
     { id: 7, name: "Mike", leaveFrom: "", leaveUntil: "" },
     { id: 8, name: "Tane", leaveFrom: "2026-12-09", leaveUntil: "2026-12-10" },
   ];
-  const sites = [{ id: 1, name: "Dock St warehouse" }, { id: 2, name: "Marina apartments" }];
+  const sites = [{ id: 1, name: "Dock St warehouse" }, { id: 2, name: "Marina apartments" }, { id: 3, name: "Hill Rd" }];
 
   it("reports a person who is on a site on a day of leave", () => {
     const week = [{ siteId: 1, personId: 8, date: "2026-12-08" }, { siteId: 1, personId: 8, date: "2026-12-09" }, { siteId: 1, personId: 7, date: "2026-12-09" }];
@@ -74,10 +81,10 @@ describe("the warning strip", () => {
   });
   it("gives the first sentences and the number of the other clashes", () => {
     const week = [
-      { siteId: 1, personId: 7, date: "2026-12-11" }, { siteId: 2, personId: 7, date: "2026-12-11" },
+      { siteId: 1, personId: 7, date: "2026-12-11" }, { siteId: 2, personId: 7, date: "2026-12-11" }, { siteId: 3, personId: 7, date: "2026-12-11" },
       { siteId: 1, personId: 8, date: "2026-12-09" }, { siteId: 1, personId: 8, date: "2026-12-10" },
     ];
-    expect(clashText(week, people, sites)).toBe("Mike is on Dock St warehouse and Marina apartments on Fri 11. Tane is on leave on Wed 9, but is on Dock St warehouse. And 1 more.");
+    expect(clashText(week, people, sites)).toBe("Mike is on Dock St warehouse and Marina apartments and Hill Rd on Fri 11. Tane is on leave on Wed 9, but is on Dock St warehouse. And 1 more.");
   });
   it("gives no text for a roster with no clash", () => {
     expect(clashText([{ siteId: 1, personId: 7, date: "2026-12-11" }], people, sites)).toBe("");
@@ -107,20 +114,26 @@ describe("week board: put people on a site and day", () => {
     { id: 2, name: "Tane", leaveFrom: "2026-12-08", leaveUntil: "2026-12-09" },
     { id: 3, name: "Josh", leaveFrom: "", leaveUntil: "" },
   ];
-  const sites = [{ id: 1, name: "Dock St" }, { id: 2, name: "Marina" }];
+  const sites = [{ id: 1, name: "Dock St" }, { id: 2, name: "Marina" }, { id: 3, name: "Hill Rd" }];
   const now = [{ siteId: 1, personId: 1, date: "2026-12-07" }, { siteId: 2, personId: 3, date: "2026-12-07" }];
 
   it("gives no problem for a person who is free", () => {
     expect(placeProblems([2], 1, "2026-12-07", now, people, sites)).toEqual([]);
     expect(placeProblems([1, 3], 1, "2026-12-10", now, people, sites)).toEqual([]);
   });
-  it("names the site of a person who is on a site on that day", () => {
-    expect(placeProblems([3], 1, "2026-12-07", now, people, sites)).toEqual([{ text: "Josh is already on Marina on Mon 7.", here: false }]);
+  it("lets a person split a day between two sites, but not three", () => {
+    expect(placeProblems([3], 1, "2026-12-07", now, people, sites)).toEqual([]);
+    const split = [...now, { siteId: 1, personId: 3, date: "2026-12-07" }];
+    expect(placeProblems([3], 3, "2026-12-07", split, people, sites)).toEqual([{ text: "Josh is already on Marina and Dock St on Mon 7. A person can be on 2 sites in a day.", here: false }]);
     expect(placeProblems([1], 1, "2026-12-07", now, people, sites)).toEqual([{ text: "Mike is already on this site on Mon 7.", here: true }]);
+  });
+  it("gives one problem for a public holiday", () => {
+    const holidays = [{ date: "2026-12-07", name: "Test Day" }];
+    expect(placeProblems([1, 2], 2, "2026-12-07", now, people, sites, holidays)).toEqual([{ text: 'Mon 7 is a public holiday: Test Day. To work on it, open "Settings".', here: false }]);
   });
   it("gives a problem for a person on leave, and one sentence for each person", () => {
     expect(placeProblems([2], 1, "2026-12-08", now, people, sites)).toEqual([{ text: "Tane is on leave on Tue 8.", here: false }]);
-    expect(placeProblems([1, 2, 3], 2, "2026-12-07", now, people, sites).map((p) => p.text)).toEqual(["Mike is already on Dock St on Mon 7.", "Josh is already on this site on Mon 7."]);
+    expect(placeProblems([1, 2, 3], 2, "2026-12-07", now, people, sites).map((p) => p.text)).toEqual(["Josh is already on this site on Mon 7."]);
   });
 });
 
@@ -217,5 +230,41 @@ describe("the WhatsApp link", () => {
   it("puts the number and the message in the address", () => {
     expect(waLink("Hi there", "64215550101")).toBe("https://wa.me/64215550101?text=Hi%20there");
     expect(waLink("Hi")).toBe("https://wa.me/?text=Hi");
+  });
+});
+
+describe("public holidays", () => {
+  const dates = (year: number) => nzHolidays(year).map((h) => `${h.date} ${h.name}`);
+  it("gives the holidays of 2026 as Employment New Zealand lists them", () => {
+    expect(dates(2026)).toEqual([
+      "2026-01-01 New Year's Day", "2026-01-02 Day after New Year's Day", "2026-01-26 Auckland Anniversary Day", "2026-02-06 Waitangi Day",
+      "2026-04-03 Good Friday", "2026-04-06 Easter Monday", "2026-04-25 Anzac Day", "2026-04-27 Anzac Day (moved)", "2026-06-01 King's Birthday",
+      "2026-07-10 Matariki", "2026-10-26 Labour Day", "2026-12-25 Christmas Day", "2026-12-26 Boxing Day", "2026-12-28 Boxing Day (moved)",
+    ]);
+  });
+  it("moves 2 holidays on a weekend to the Monday and the Tuesday", () => {
+    // In 2027, Christmas Day is a Saturday and Boxing Day is a Sunday.
+    expect(dates(2027).filter((d) => d.startsWith("2027-12"))).toEqual([
+      "2027-12-25 Christmas Day", "2027-12-26 Boxing Day", "2027-12-27 Christmas Day (moved)", "2027-12-28 Boxing Day (moved)",
+    ]);
+    expect(dates(2027)).toContain("2027-02-01 Auckland Anniversary Day");
+    expect(dates(2027)).toContain("2027-01-04 Day after New Year's Day (moved)");
+    expect(dates(2027)).toContain("2027-03-26 Good Friday");
+    expect(dates(2027)).toContain("2027-06-25 Matariki");
+  });
+  it("leaves out the holidays that the office works", () => {
+    const week = weekDays("2026-12-21", SIX);
+    expect(holidaysOn(week, []).map((h) => h.date)).toEqual(["2026-12-25", "2026-12-26"]);
+    expect(holidaysOn(week, ["2026-12-26"]).map((h) => h.date)).toEqual(["2026-12-25"]);
+  });
+});
+
+describe("the days that a site needs a crew", () => {
+  it("counts the work days from the first day, and skips public holidays", () => {
+    expect(activeDays({ firstDay: "2026-12-23", days: 4 }, SIX, [])).toEqual(["2026-12-23", "2026-12-24", "2026-12-29", "2026-12-30"]);
+    expect(activeDays({ firstDay: "2026-12-23", days: 4 }, SIX, ["2026-12-26"])).toEqual(["2026-12-23", "2026-12-24", "2026-12-26", "2026-12-29"]);
+  });
+  it("gives no days for a site with no first day", () => {
+    expect(activeDays({ firstDay: "", days: 5 }, SIX, [])).toEqual([]);
   });
 });

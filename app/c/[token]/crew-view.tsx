@@ -24,7 +24,8 @@ const twoLines = (date: string) => <>{dayName(date)}<br />{dayLabel(date).split(
 /** The start time. A night shift says so. A day shift shows nothing extra. */
 const startOf = (site: { startTime: string; shift: "day" | "night" }) => (site.shift === "night" ? `${site.startTime} · Night shift` : site.startTime);
 
-type Tab = "all" | "mine";
+/** "week" is the whole week for all sites. "all" is all sites on one day. "mine" is the week of one person, after the PIN. */
+type Tab = "week" | "all" | "mine";
 type Props = {
   week: CrewWeek; days: string[]; today: string;
   /** The end of the crew link. */
@@ -52,7 +53,7 @@ export function CrewView({ week, days, today, token, firstWeek, lastWeek, tab, d
 
   /** The address for a week, a tab and a day. It leaves out the current week and the first tab, so the plain link always shows the current week. */
   const link = (toWeek: string, toTab: Tab, toDay?: string) => {
-    const query = [toWeek !== firstWeek && `week=${toWeek}`, toTab === "all" && "tab=all", toDay && `day=${toDay}`].filter(Boolean).join("&");
+    const query = [toWeek !== firstWeek && `week=${toWeek}`, toTab !== "week" && `tab=${toTab}`, toDay && `day=${toDay}`].filter(Boolean).join("&");
     return query ? `${path}?${query}` : path;
   };
 
@@ -70,6 +71,53 @@ export function CrewView({ week, days, today, token, firstWeek, lastWeek, tab, d
         {arrow(addDays(shown, 7), "Next week", "›")}
         {shown !== firstWeek && <Link className={`${btn} this-week`} href={link(firstWeek, tab)}>Go to this week</Link>}
       </nav>
+    );
+  }
+
+  const holidayOn = (date: string) => week.holidays.find((h) => h.date === date);
+
+  /** The whole week: one row for each site that has a crew this week, one column for each day. It needs no PIN. */
+  function wholeWeek() {
+    const sites = week.sites.filter((s) => week.assignments.some((a) => a.siteId === s.id));
+    return (
+      <>
+        <header className="phone-head">
+          <div className="over">Opened from the WhatsApp group link</div>
+          <h1>Roster for the week</h1>
+          {weekSwitch("btn ghost")}
+        </header>
+        <div className="phone-body">
+          {sites.length === 0 ? (
+            <div className="muted">No site has a crew this week.</div>
+          ) : (
+            <>
+              <div className="muted small">Slide the table to the side to see all the days. Tap a day to see the addresses.</div>
+              <div className="week-table" style={{ "--days": days.length } as React.CSSProperties}>
+                <div className="corner">Site</div>
+                {days.map((d) => (
+                  <Link key={d} className={`day${holidayOn(d) ? " holiday" : ""}`} href={link(week.weekStart, "all", d)}>
+                    {dayLabel(d)}{holidayOn(d) && <span>{holidayOn(d)!.name}</span>}
+                  </Link>
+                ))}
+                {sites.map((s) => (
+                  <div key={s.id} className="row">
+                    <div className="site" style={{ borderLeftColor: SITE_COLORS[s.color].dot }}>{s.name}<span>{startOf(s)}</span></div>
+                    {days.map((d) => {
+                      const names = namesOn(s.id, d);
+                      return (
+                        <div key={d} className={`names${holidayOn(d) ? " holiday" : ""}`} style={names.length > 0 ? { background: SITE_COLORS[s.color].tint } : undefined}>
+                          {names.map((n) => <span key={n}>{n}</span>)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {week.holidays.length > 0 && <div className="muted small">Public holiday: {week.holidays.map((h) => `${dayLabel(h.date)} (${h.name})`).join(", ")}. Nobody works on it.</div>}
+        </div>
+      </>
     );
   }
 
@@ -101,6 +149,7 @@ export function CrewView({ week, days, today, token, firstWeek, lastWeek, tab, d
               {s.address && <a href={mapLink(s.address)} target="_blank" rel="noreferrer">Open in maps</a>}
             </div>
           ))}
+          {holidayOn(day) && <div className="strip note">Public holiday: {holidayOn(day)!.name}. Nobody works on it.</div>}
           {sites.length === 0 && <div className="muted">No site has a crew on this day.</div>}
           <div className="muted small">
             {free.length > 0 && `Not on a site: ${free.map((p) => p.name).join(", ")}. `}
@@ -132,7 +181,7 @@ export function CrewView({ week, days, today, token, firstWeek, lastWeek, tab, d
             <input id="pin" name="pin" className="input pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" required />
             {wrongPin && <div className="form-error" role="alert">No person has that PIN. Ask the office for your PIN.</div>}
             <SubmitButton className="btn primary big">Show my week</SubmitButton>
-            <div className="muted small">To see all people and all sites, press &quot;All sites&quot; below.</div>
+            <div className="muted small">You do not need a PIN to see the roster of all people. Press &quot;Week&quot; or &quot;All sites&quot; below.</div>
           </form>
         </>
       );
@@ -210,8 +259,9 @@ export function CrewView({ week, days, today, token, firstWeek, lastWeek, tab, d
 
   return (
     <main className="phone">
-      {tab === "all" ? allSites() : myWeek()}
-      <nav className="bottom-nav">
+      {tab === "week" ? wholeWeek() : tab === "all" ? allSites() : myWeek()}
+      <nav className="bottom-nav three">
+        <Link href={link(week.weekStart, "week")} className={tab === "week" ? "active" : undefined} aria-current={tab === "week" ? "page" : undefined}>Week</Link>
         <Link href={link(week.weekStart, "mine", askedDay)} className={tab === "mine" ? "active" : undefined} aria-current={tab === "mine" ? "page" : undefined}>My week</Link>
         <Link href={link(week.weekStart, "all", askedDay)} className={tab === "all" ? "active" : undefined} aria-current={tab === "all" ? "page" : undefined}>All sites</Link>
       </nav>

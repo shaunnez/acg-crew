@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { getDb, newPin, newToken } from "./db";
-import { addDays, assignmentKey, changeMessage, currentWeek, HOW_TO_REPLY, jobMessage, mondayOf, namesById, shortName, SITE_COLORS, todayIso, weekDays, type Assignment, type JobSite, type Who, type WorkDays } from "./roster";
+import { addDays, assignmentKey, changeMessage, currentWeek, holidaysOn, HOW_TO_REPLY, isIsoDate, jobMessage, mondayOf, namesById, shortName, SITE_COLORS, todayIso, weekDays, type Assignment, type Holiday, type JobSite, type Who, type WorkDays } from "./roster";
 
 export type Site = {
   id: number; name: string; address: string; work: string; firstDay: string; days: number;
@@ -28,6 +28,8 @@ export type CrewWeek = {
   assignments: Assignment[];
   /** Keys of the week as it was last sent, or null if it was never sent. */
   lastSent: string[] | null;
+  /** The public holidays of the week that the office does not work. */
+  holidays: Holiday[];
 };
 
 const MESSAGE_COLUMNS = "id, channel, sent_at AS sentAt, body, picture IS NOT NULL AS hasPicture, from_crew AS fromCrew";
@@ -162,6 +164,14 @@ export function makeStore(db: DatabaseSync) {
       run("UPDATE settings SET value = ? WHERE key = 'work_types'", clean.slice(0, 30).join("\n"));
     },
 
+    // ----- public holidays -----
+    /** The public holidays that the office chose to work. */
+    holidaysWorked: (): string[] => setting("holidays_worked").split(",").filter(Boolean),
+    /** Saves the public holidays that the office works. All other public holidays are days off. */
+    setHolidaysWorked: (dates: string[]) => void run("UPDATE settings SET value = ? WHERE key = 'holidays_worked'", [...new Set(dates.filter(isIsoDate))].sort().join(",")),
+    /** The public holidays on these days that the office does not work. */
+    holidays: (days: string[]): Holiday[] => holidaysOn(days, store.holidaysWorked()),
+
     // ----- sites -----
     sites: () => all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 0 ORDER BY id`),
     addSite(input: SiteInput): number {
@@ -253,12 +263,21 @@ export function makeStore(db: DatabaseSync) {
         }
       });
     },
-    /** Moves one person from one site and day to a different site and day. If the new site does not exist now, nothing changes. */
+    /**
+     * Moves one person from one site and day to a different site and day. A different site on the new day stays: the person splits that day.
+     * If the new site does not exist now, nothing changes.
+     */
     movePerson(personId: number, from: { siteId: number; date: string }, to: { siteId: number; date: string }) {
       transaction(() => {
         store.unassign(from.siteId, personId, from.date);
-        store.setPersonDays(personId, to.siteId, [to.date]);
+        store.addPersonDays(personId, to.siteId, [to.date]);
       });
+    },
+    /** Puts one person on a site for these days. Other sites on these days stay. */
+    addPersonDays(personId: number, siteId: number, dates: string[]) {
+      // A different device can archive the site while this board is open.
+      if (!store.sites().some((x) => x.id === siteId)) throw new Error("That site does not exist now. Reload the page.");
+      transaction(() => dates.forEach((date) => store.assign(siteId, personId, date)));
     },
     /**
      * Changes the people on one site and day from the list `before` to the list `after`.
@@ -270,13 +289,17 @@ export function makeStore(db: DatabaseSync) {
         for (const personId of after) if (!before.includes(personId)) store.assign(siteId, personId, date);
       });
     },
-    /** Copies the week before `weekStart` into `weekStart`. It keeps what is there. It gives the number of new places. Archived sites, archived people, and days that are not work days are not copied. */
+    /**
+     * Copies the week before `weekStart` into `weekStart`. It keeps what is there. It gives the number of new places.
+     * Archived sites, archived people, days that are not work days, and public holidays of the new week are not copied.
+     */
     copyLastWeek(weekStart: string): number {
+      const holidays = store.holidays(weekDays(weekStart, store.workDays())).map((h) => h.date);
       return Number(run(
         `INSERT OR IGNORE INTO assignments SELECT a.site_id, a.person_id, date(a.date, '+7 days') FROM assignments a
          JOIN sites s ON s.id = a.site_id AND s.archived = 0 JOIN people p ON p.id = a.person_id AND p.archived = 0
-         WHERE a.date BETWEEN ? AND ? AND instr(?, strftime('%w', a.date)) > 0`,
-        addDays(weekStart, -7), addDays(weekStart, -1), setting("work_days"),
+         WHERE a.date BETWEEN ? AND ? AND instr(?, strftime('%w', a.date)) > 0 AND date(a.date, '+7 days') NOT IN (SELECT value FROM json_each(?))`,
+        addDays(weekStart, -7), addDays(weekStart, -1), setting("work_days"), JSON.stringify(holidays),
       ).changes);
     },
     /**
@@ -292,9 +315,11 @@ export function makeStore(db: DatabaseSync) {
         today, today, setting("work_days"),
       ),
     crewWeek(weekStart: string): CrewWeek {
+      const days = weekDays(weekStart, store.workDays());
       return {
         weekStart,
-        days: weekDays(weekStart, store.workDays()),
+        days,
+        holidays: store.holidays(days),
         sites: store.sites().map(({ id, name, address, work, startTime, shift, note, color, bring, contact }) => ({ id, name, address, work, startTime, shift, note, color, bring, contact })),
         people: store.who(),
         assignments: store.assignments(weekStart),

@@ -109,11 +109,22 @@ button:disabled { cursor: default; opacity: 0.6; }
 .dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
 .cell { border-radius: 8px; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; align-items: center; }
 .cell.empty { border: 1px dashed #a8a49c; }
+/* A day that the site needs a crew, and nobody is on it yet. */
+.cell.needed { border: 2px dashed var(--warn-line); }
+.cell.holiday { background: repeating-linear-gradient(135deg, #e4e2dc 0 8px, #eeede9 8px 16px); }
+.cell-note { color: var(--muted); font-size: 12px; font-weight: 600; }
+.cell.needed .cell-note { color: var(--warn-ink); }
+.day-head.holiday { flex-direction: column; align-items: flex-start; justify-content: center; background: #e4e2dc; }
+.holiday-name { color: var(--muted); font-size: 12px; font-weight: 600; }
+/* A site that needs a crew this week has a bar in its colour. */
+.site-head.live { box-shadow: inset 5px 0 0 var(--site); padding-left: 14px; }
+.live-tag { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--ground); font-size: 12px; font-weight: 700; }
+.site-head .put { margin-top: 8px; width: 100%; }
 /* While the user moves a crew or a person: a cell that can get them has a blue line. A cell that cannot get them goes red below the pointer. */
-.cell.good { outline: 2px dashed var(--blue-line); outline-offset: -2px; }
-.cell.good:is(.over, :hover) { outline: 3px solid var(--blue); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(42, 111, 145, 0.14); }
-.cell.bad { cursor: not-allowed; }
-.cell.bad:is(.over, :hover) { outline: 3px solid var(--danger); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(154, 52, 18, 0.16); }
+.cell.good, .site-head.good { outline: 2px dashed var(--blue-line); outline-offset: -2px; }
+.cell.good:is(.over, :hover), .site-head.good:is(.over, :hover) { outline: 3px solid var(--blue); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(42, 111, 145, 0.14); }
+.cell.bad, .site-head.bad { cursor: not-allowed; }
+.cell.bad:is(.over, :hover), .site-head.bad:is(.over, :hover) { outline: 3px solid var(--danger); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(154, 52, 18, 0.16); }
 .chip { background: #fff; border: 1px solid rgba(26, 28, 30, 0.25); border-radius: 6px; padding: 3px 9px; font-weight: 600; font-size: 13px; }
 /* A name has the colour of the person. So a clash shows as an amber ring, not as an amber name. */
 .chip.clash { border: 2px solid var(--warn-line); padding: 2px 8px; box-shadow: 0 0 0 3px var(--amber); }
@@ -261,6 +272,19 @@ textarea.input { height: 120px; padding: 12px; }
 /* The mock chat has a .btn link in this bar. That link keeps the look of a button. */
 .bottom-nav button, .bottom-nav a:not(.btn) { height: 56px; border: 0; background: none; font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .bottom-nav button.active, .bottom-nav a.active { font-weight: 700; color: var(--blue); }
+.bottom-nav.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The crew link "Week": all sites and all days. It slides to the side in its own box, so the page does not. */
+.week-table { overflow-x: auto; display: grid; grid-template-columns: 110px repeat(var(--days), minmax(84px, 1fr)); gap: 4px; font-size: 13px; }
+.week-table .row { display: contents; }
+.week-table .corner, .week-table .site { position: sticky; left: 0; z-index: 1; }
+.week-table .corner { background: var(--ground); color: var(--muted); font-weight: 600; display: flex; align-items: flex-end; padding: 6px 4px; }
+.week-table .day { min-height: 44px; background: #fff; border-radius: 6px; padding: 6px; font-weight: 700; color: var(--ink); text-decoration: none; display: flex; flex-direction: column; justify-content: center; }
+.week-table .day span, .week-table .site span { color: var(--muted); font-size: 11px; font-weight: 600; }
+.week-table .site { background: #fff; border-radius: 6px; border-left: 5px solid; padding: 6px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.week-table .names { border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 3px; min-height: 44px; border: 1px dashed #c9c6bf; }
+.week-table .names:not(:empty) { border: 0; }
+.week-table .names span { background: #fff; border-radius: 4px; padding: 2px 6px; font-weight: 600; }
+.week-table :is(.day, .names).holiday { background: #e4e2dc; }
 .hello { padding: 20px 16px 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hello h1 { font-size: 26px; }
 .hello button { min-height: 44px; border: 0; background: none; color: var(--blue); font-weight: 600; text-decoration: underline; padding: 12px 0; }

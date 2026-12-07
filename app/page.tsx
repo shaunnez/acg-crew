@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { addDays, isIsoDate, mondayOf, nextWorkDay, previousWorkDay, todayIso, weekDays } from "@/lib/roster";
+import { activeDays, addDays, isIsoDate, mondayOf, nextWorkDay, previousWorkDay, todayIso, weekDays } from "@/lib/roster";
 import { store } from "@/lib/store";
 import { Board, type Note } from "./board";
 import { OfficeShell } from "./office-shell";
@@ -11,13 +11,17 @@ function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?:
   const s = store();
   const work = s.workDays();
   const days = weekDays(week, work);
+  const sites = s.sites();
+  const worked = s.holidaysWorked();
   const data = {
     days,
     initialDay: day && days.includes(day) ? day : days.includes(todayIso()) ? todayIso() : days[0],
-    sites: s.sites(),
+    sites,
     // The board needs no mobile numbers, so they stay on the server.
     people: s.who(),
     assignments: s.assignments(week),
+    holidays: s.holidays(days),
+    active: sites.flatMap((site) => activeDays(site, work, worked).filter((d) => days.includes(d)).map((d) => `${site.id}|${d}`)),
   };
   // "Copy last week" puts the number of new places in the address.
   const count = typeof copied === "string" && /^\d{1,4}$/.test(copied) ? Number(copied) : undefined;
