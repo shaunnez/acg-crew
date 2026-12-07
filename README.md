@@ -90,7 +90,7 @@ To start again with new fake data, stop the app and delete `data/roster.db`.
 The live site is the service `roster` in the Railway project `acg-roster`.
 
 - Railway builds and deploys each push to the branch `main` of `shaunnez/acg-crew`.
-- The volume `roster-data` is mounted at `/app/data`. The database file is on that volume, so a deploy does not erase the roster.
+- A volume is mounted at `/app/data`. The database file is on that volume, so a deploy does not erase the roster.
 - The service has one instance. Do not add a second instance: the database is one file.
 
 | Variable | Value on Railway |
