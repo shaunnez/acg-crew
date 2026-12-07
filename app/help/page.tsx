@@ -55,6 +55,16 @@ export default function HelpPage() {
               </ul>
               <div>The page &quot;Who can use it&quot; has the two links.</div>
             </div>
+            <div className="panel">
+              <strong>New in December 2026</strong>
+              <ul>
+                <li>The crew link opens on the whole week for all sites. The crew needs no PIN to see it.</li>
+                <li>A person can be on 2 sites on one day.</li>
+                <li>The days that a site needs a crew are in the colour of the site.</li>
+                <li>Public holidays are days off. You can choose to work on one.</li>
+                <li>Drag a name to a site name to fill the week. Drag a name along a row to fill more days.</li>
+              </ul>
+            </div>
           </section>
 
           <Part title="1. Set up, one time" steps={[
@@ -65,6 +75,7 @@ export default function HelpPage() {
           ]} shots={[
             { file: "people", text: 'The page "People". The form "Add a person" is on the right.' },
             { file: "sites", text: 'The page "Sites".' },
+            { file: "settings-holidays", text: 'The list "Public holidays" on the page "Settings". A ticked holiday is a work day.' },
           ]}>
             <div className="panel">
               The app gives each person a PIN of 4 digits. No two people have the same PIN. Tell each person their PIN. The person types it one time on the crew link.
@@ -73,6 +84,14 @@ export default function HelpPage() {
             <div className="panel">
               If the type of work is not in the list, press &quot;Other&quot; and type it. The site form shows the new type as a button from then on.
               To change or remove the buttons, open &quot;Settings&quot; and change the list &quot;Types of work&quot;.
+            </div>
+            <div className="panel">
+              The app knows the public holidays of New Zealand and Auckland Anniversary Day. You do not need to add them.
+              A holiday on a Saturday or a Sunday also gives a weekday off, marked &quot;(moved)&quot;. For example, Boxing Day 2026 is on Saturday 26 December, so Monday 28 December is a day off too.
+              If your crew works on the Saturday, tick the day that you work.
+            </div>
+            <div className="panel">
+              Type a &quot;First day&quot; and &quot;Days on site&quot; for each site. The board uses them to show the days that the site needs a crew.
             </div>
           </Part>
 
@@ -98,7 +117,10 @@ export default function HelpPage() {
               The days that a site needs a crew are in the colour of the site. They come from &quot;First day&quot; and &quot;Days on site&quot; on the site form. An empty day that needs a crew says &quot;Needs crew&quot;.
             </div>
             <div className="panel">
-              Below each name in the list &quot;People&quot; there is one small box for each day. A green box shows a free day. A red box shows a day on a site. A grey box shows leave.
+              A public holiday is a grey column with the name of the holiday. Nobody can go on it. &quot;Copy last week&quot; does not copy people to it.
+            </div>
+            <div className="panel">
+              Below each name in the list &quot;People&quot; there is one small box for each day. A green box shows a free day. A red box shows a day on a site. A grey box shows leave or a public holiday.
             </div>
           </Part>
 
@@ -110,7 +132,9 @@ export default function HelpPage() {
             'To tell the group, press "Open WhatsApp". Then pick the group and press send.',
           ]} shots={[
             { file: "phone-day", text: "One day on a phone, with the tick list of a site.", phone: true },
-          ]} />
+          ]}>
+            <div className="panel">The phone does not stop you on a public holiday. Before you tick people, make sure that the day is not a holiday.</div>
+          </Part>
 
           <Part title="4. Send the roster to the crew" steps={[
             'Press "Send to WhatsApp group".',
@@ -139,10 +163,10 @@ export default function HelpPage() {
             { file: "crew-all", text: '"All sites" for one day.', phone: true },
           ]}>
             <div className="panel">
-              The PIN of each person is on the page &quot;People&quot;. The PIN tells the app which person looks at the roster. It hides nothing:
-              &quot;All sites&quot; shows all people to each person who has the crew link.
+              The PIN of each person is on the page &quot;People&quot;. The PIN is only for &quot;My week&quot;: it tells the app which person looks.
+              It hides nothing. &quot;Week&quot; and &quot;All sites&quot; show all people to each person who has the crew link.
             </div>
-            <div>Each site has a button that opens the address in a map.</div>
+            <div>On &quot;Week&quot;, tap a day to see the addresses for that day. Each site on &quot;All sites&quot; has a button that opens the address in a map.</div>
           </Part>
 
           <Part title="6. Leave, and people who go" steps={[
@@ -176,7 +200,7 @@ export default function HelpPage() {
 
           <Part title="8. The other pages">
             <ul>
-              <li>&quot;Two weeks by person&quot; shows 2 weeks for each person. Use it to add a job of some days, or to add leave. While you drag a bar, a box shows where the drop goes.</li>
+              <li>&quot;Two weeks by person&quot; shows 2 weeks for each person. Use it to add a job of some days, or to add leave. While you drag a bar, a box shows where the drop goes. An amber bar &quot;2 sites&quot; shows a day that the person is on 2 sites.</li>
               <li>&quot;Days on site&quot; compares the days that you planned for a site with the days that have people.</li>
             </ul>
           </Part>

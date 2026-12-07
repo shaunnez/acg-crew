@@ -48,7 +48,7 @@ The job messages to each person go only to the fake chat pages under `/mock-what
 1. Run `npm run check`.
 2. Look at the screen in a browser at 1440px and at 375px.
 3. Make sure that the page does not scroll to the side.
-4. For the week board, test a drag with the mouse: a valid drop, a drop on leave, and a drop on a day with a different site.
+4. For the week board, test a drag with the mouse: a valid drop, a drop on leave, a second site on a day (it goes), a third site on a day (it is refused), a drop on a public holiday, a drop on a site name, and a drag along a row.
 
 ## Open work
 

@@ -44,7 +44,7 @@ Each person has a colour. Below each name in the list "People", a green box is a
 While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave, is on 2 sites already, or that the day is a public holiday. A drop on a red box changes nothing, and a message gives the reason.
 A person can be on 2 sites on one day. The days that a site needs a crew ("First day" and "Days on site") are in the colour of the site.
 
-On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify". Then press "Open WhatsApp" to tell the group.
+On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify". Then press "Open WhatsApp" to tell the group. The phone does not stop a tick on a public holiday.
 
 ### Send the roster to the crew
 
@@ -154,7 +154,7 @@ This erases the roster, the people, the sites and the links. There is no way bac
 | People | `/people` |
 | Send to WhatsApp group | `/send` |
 | Who can use it | `/access` |
-| Settings: the work days of the week and the types of work | `/settings` |
+| Settings: the work days of the week, the types of work and the public holidays | `/settings` |
 | Help | `/help` |
 | Crew link | `/c/<token>` |
 | Fake group chat | `/mock-whatsapp` |
