@@ -10,6 +10,7 @@ const TABS = [
   { key: "people", href: "/people", label: "People" },
   { key: "access", href: "/access", label: "Who can use it" },
   { key: "settings", href: "/settings", label: "Settings" },
+  { key: "help", href: "/help", label: "Help" },
 ] as const;
 export type Tab = (typeof TABS)[number]["key"];
 

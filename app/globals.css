@@ -195,6 +195,7 @@ textarea.input { height: 120px; padding: 12px; }
 .badge.tag { background: var(--amber); color: var(--ink); align-self: flex-start; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card h2 { font-size: 18px; }
+.card ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .link-row { display: flex; gap: 8px; }
 .devices { background: #fff; border-radius: 8px; padding: 0 12px; }
 .devices .list-row:first-child { border-top: 0; }
