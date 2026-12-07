@@ -112,6 +112,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .chip.leave { background: var(--ground); border: 1px dashed var(--muted); color: var(--muted); }
 .chip.chosen { outline: 2px solid var(--ink); }
 button.chip { cursor: pointer; }
+.cell button.chip { cursor: grab; }
 .put.off { background: #fff; border: 1px solid var(--danger); color: var(--danger); }
 .put { height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--blue); color: #fff; font-weight: 700; font-size: 13px; }
 .tray { background: #fff; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }

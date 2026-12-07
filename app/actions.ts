@@ -41,6 +41,12 @@ export async function takeOff(siteId: number, personId: number, date: string) {
   s.unassign(id(siteId), id(personId), day(date));
   rosterChanged(s);
 }
+/** The desktop board: moves one person from one site and day to a different site and day. */
+export async function movePerson(personId: number, fromSiteId: number, fromDate: string, toSiteId: number, toDate: string) {
+  const s = await officeStore();
+  s.movePerson(id(personId), { siteId: id(fromSiteId), date: day(fromDate) }, { siteId: id(toSiteId), date: day(toDate) });
+  rosterChanged(s);
+}
 /** The planner: puts one person on a site for these days. Site 0 takes the person off all sites on these days. */
 export async function setPersonDays(personId: number, siteId: number, dates: string[]) {
   const s = await officeStore();

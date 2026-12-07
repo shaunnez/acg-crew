@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, placeProblems, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
-import { setPersonDays, takeOff } from "./actions";
+import { movePerson, setPersonDays, takeOff } from "./actions";
 import { Toast, type ToastData } from "./toast";
 
 export type BoardData = {
@@ -19,8 +19,8 @@ export type BoardData = {
 /** The result of "Copy last week". */
 export type Note = { ok: boolean; text: string };
 type Chip = { label: string; personId: number; look: "normal" | "hit" | "dim" | "clash" };
-/** A person that the user moves to a site and day. */
-type Move = { personId: number };
+/** A person that the user moves to a site and day. `from` is the cell that the name comes from. A name from the side panel has no `from`. */
+type Move = { personId: number; from?: { siteId: number; date: string } };
 
 export function Board({ days, sites, people, assignments, note }: BoardData & { note?: Note }) {
   const router = useRouter();
@@ -68,23 +68,30 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
   }
 
   /** Why the person cannot go on this site and day. It gives "" if the person can go. */
-  const problem = (move: Move, siteId: number, date: string) =>
-    placeProblems([move.personId], siteId, date, assignments, people, sites).map((p) => p.text).join(" ");
+  function problem({ personId, from }: Move, siteId: number, date: string): string {
+    // The cell that the person leaves is not a clash.
+    const others = from ? assignments.filter((a) => !(a.personId === personId && a.siteId === from.siteId && a.date === from.date)) : assignments;
+    return placeProblems([personId], siteId, date, others, people, sites).map((p) => p.text).join(" ");
+  }
+  const isFrom = (move: Move | null, siteId: number, date: string) => move?.from?.siteId === siteId && move.from.date === date;
   /** Puts a person on a site and day, if the person is free on that day. If not, a toast gives the reason. */
   function put(move: Move, site: Site, date: string) {
+    // A drop on the cell that the name came from changes nothing.
+    if (isFrom(move, site.id, date)) return;
     const why = problem(move, site.id, date);
     if (why) return say(`${why} Nothing changed.`, true);
     setPicked(0);
-    act(() => setPersonDays(move.personId, site.id, [date]), `${nameOf.get(move.personId)} is on ${site.name} on ${dayLabel(date)}.`);
+    const { personId, from } = move;
+    const name = nameOf.get(personId);
+    if (from) act(() => movePerson(personId, from.siteId, from.date, site.id, date), `${name} moved to ${site.name} on ${dayLabel(date)}.`);
+    else act(() => setPersonDays(personId, site.id, [date]), `${name} is on ${site.name} on ${dayLabel(date)}.`);
   }
-  /** The props that let the user drag a name of the side panel to a cell, or pick it with a click. */
-  const pickProps = (personId: number) => ({
-    "aria-pressed": picked === personId,
+  /** The props that let the user drag a name to a cell. */
+  const dragProps = (move: Move) => ({
     draggable: true,
     // Firefox starts a drag only if the drag has data.
-    onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData("text/plain", nameOf.get(personId) ?? ""); setDragging({ personId }); },
+    onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData("text/plain", nameOf.get(move.personId) ?? ""); setDragging(move); },
     onDragEnd: () => { setDragging(null); setOver(""); },
-    onClick: () => setPicked(picked === personId ? 0 : personId),
   });
   const pickedName = nameOf.get(picked);
   /** The person that the user moves now, with a drag or with a click. */
@@ -141,7 +148,7 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
                     const chips = cells[row][col];
                     const cell = `${site.id}|${date}`;
                     // While the user moves a person, each cell shows if the person can go there.
-                    const state = !moving ? "" : problem(moving, site.id, date) ? " bad" : " good";
+                    const state = !moving || isFrom(moving, site.id, date) ? "" : problem(moving, site.id, date) ? " bad" : " good";
                     return (
                       <div
                         key={date}
@@ -161,7 +168,8 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
                           const name = nameOf.get(chip.personId);
                           return (
                             <Fragment key={chip.personId}>
-                              <button className={`chip ${chip.look}${chosen === id ? " chosen" : ""}`} aria-pressed={chosen === id} onClick={() => setChosen(chosen === id ? "" : id)}>{chip.label}</button>
+                              <button className={`chip ${chip.look}${chosen === id ? " chosen" : ""}`} aria-pressed={chosen === id} onClick={() => setChosen(chosen === id ? "" : id)}
+                                {...dragProps({ personId: chip.personId, from: { siteId: site.id, date } })}>{chip.label}</button>
                               {chosen === id && (
                                 <button className="put off" onClick={() => { setChosen(""); act(() => takeOff(site.id, chip.personId, date), `${name} is off ${site.name} on ${dayLabel(date)}.`); }}>
                                   Take {name} off
@@ -186,7 +194,7 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
           <div className="side-list">
             {people.map((p) => (
               <div key={p.id} className="side-person">
-                <button className={`chip plain${picked === p.id ? " chosen" : ""}`} {...pickProps(p.id)}>{p.name}</button>
+                <button className={`chip plain${picked === p.id ? " chosen" : ""}`} aria-pressed={picked === p.id} onClick={() => setPicked(picked === p.id ? 0 : p.id)} {...dragProps({ personId: p.id })}>{p.name}</button>
                 <span className="hint">{freeText(p)}</span>
               </div>
             ))}
@@ -194,7 +202,7 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
           </div>
           <div className="hint">
             {pickedName ? `${pickedName} is picked. Press "Put here" on a site and day.`
-              : 'Drag a person to a site and day. Or click a name, then press "Put here". To take a person off a site, click the name there.'}
+              : 'Drag a name from this list to a site and day. Or click a name, then press "Put here". To move a person, drag the name to a different site or day. To take a person off a site, click the name there.'}
           </div>
           <div className="hint">Sample names and sites.</div>
         </aside>

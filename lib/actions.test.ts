@@ -26,6 +26,7 @@ const form = (fields: Record<string, string>) => {
 /** One call for each action, with inputs that are valid for the seed data. */
 const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   takeOff: () => actions.takeOff(1, 1, MON),
+  movePerson: () => actions.movePerson(1, 1, MON, 2, MON),
   setPersonDays: () => actions.setPersonDays(1, 2, [MON]),
   swapDays: () => actions.swapDays(1, 4, [MON]),
   addJob: () => actions.addJob(form({ person: "1", site: "2", firstDay: MON, days: "2", week: MON })),

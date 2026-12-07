@@ -217,6 +217,13 @@ export function makeStore(db: DatabaseSync) {
         }
       });
     },
+    /** Moves one person from one site and day to a different site and day. If the new site does not exist now, nothing changes. */
+    movePerson(personId: number, from: { siteId: number; date: string }, to: { siteId: number; date: string }) {
+      transaction(() => {
+        store.unassign(from.siteId, personId, from.date);
+        store.setPersonDays(personId, to.siteId, [to.date]);
+      });
+    },
     /**
      * Changes the people on one site and day from the list `before` to the list `after`.
      * It applies only the difference. A different device can change the same site and day, so the other people stay as they are.

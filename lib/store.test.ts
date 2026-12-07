@@ -20,6 +20,22 @@ beforeEach(() => {
 const on = (siteId: number, date: string) =>
   s.assignments(MON).filter((a) => a.siteId === siteId && a.date === date).map((a) => a.personId).sort();
 
+describe("move a person", () => {
+  it("moves the person from one site and day to a different site and day", () => {
+    s.assign(siteA, p1, MON);
+    s.assign(siteA, p2, MON);
+    s.movePerson(p1, { siteId: siteA, date: MON }, { siteId: siteB, date: TUE });
+    expect(on(siteA, MON)).toEqual([p2]);
+    expect(on(siteB, TUE)).toEqual([p1]);
+  });
+  it("changes nothing if the new site is archived", () => {
+    s.assign(siteA, p1, MON);
+    s.archiveSite(siteB);
+    expect(() => s.movePerson(p1, { siteId: siteA, date: MON }, { siteId: siteB, date: TUE })).toThrow(/does not exist now/);
+    expect(on(siteA, MON)).toEqual([p1]);
+  });
+});
+
 describe("assign", () => {
   it("is safe to repeat", () => {
     s.assign(siteA, p1, MON);
