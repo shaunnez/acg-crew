@@ -9,7 +9,7 @@ function People() {
   const s = store();
   return (
     <main className="page">
-      <PeopleList people={s.people()} removed={s.archivedPeople()} leaders={s.crews().map((c) => c.memberIds[0])} today={todayIso()} />
+      <PeopleList people={s.people()} removed={s.archivedPeople()} today={todayIso()} />
     </main>
   );
 }

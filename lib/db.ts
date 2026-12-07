@@ -17,9 +17,6 @@ CREATE TABLE IF NOT EXISTS people (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, mobile TEXT NOT NULL DEFAULT '',
   leave_from TEXT NOT NULL DEFAULT '', leave_until TEXT NOT NULL DEFAULT '',
   archived INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS crews (id INTEGER PRIMARY KEY);
-CREATE TABLE IF NOT EXISTS crew_members (
-  crew_id INTEGER NOT NULL, person_id INTEGER NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (crew_id, person_id));
 CREATE TABLE IF NOT EXISTS assignments (
   site_id INTEGER NOT NULL, person_id INTEGER NOT NULL, date TEXT NOT NULL, PRIMARY KEY (site_id, person_id, date));
 -- Most queries ask for a week or for one person on one day.
@@ -57,12 +54,6 @@ function seed(db: DatabaseSync) {
   addSite.run("Marina apartments", "4 Marina Rise, Westhaven", "Polishing", week, 12, "7:30 am", "day", "Level 2. Use the goods lift.", 1, "Ear muffs", "Ask for Mere");
   addSite.run("Hill Rd school hall", "88 Hill Rd, Manurewa", "Floor prep", addDays(week, 2), 6, "6:30 am", "day", "Sign in at the school office.", 2, "Dust masks", "Ask for Lee");
   addSite.run("Kings Rd showroom", "210 Kings Rd, Mt Roskill", "Polishing", week, 12, "7:00 am", "day", "Use the side door.", 3, "Knee pads", "Ask for Sina");
-
-  const crews: string[][] = [["Mike", "Tane", "Josh"], ["Aroha", "Sam"], ["Liam", "Priya"]];
-  crews.forEach((members, c) => {
-    db.prepare("INSERT INTO crews (id) VALUES (?)").run(c + 1);
-    members.forEach((m, pos) => db.prepare("INSERT INTO crew_members VALUES (?, ?, ?)").run(c + 1, id(m), pos));
-  });
 
   // One row for each site. One list of names for each day, Monday to Saturday.
   const plan: string[][][] = [

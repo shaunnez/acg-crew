@@ -12,7 +12,6 @@ export type SiteInput = { name: string } & Partial<Omit<Site, "id" | "name" | "c
 export type Person = Who & { mobile: string };
 /** A person name that the user must change: it is empty, or an active person has it. An action gives the message to the form. */
 export class NameError extends Error {}
-export type Crew = { id: number; memberIds: number[] };
 export type Device = { id: number; token: string; label: string; createdAt: string };
 /** `hasPicture` and `fromCrew` are 0 or 1. */
 export type Message = { id: number; channel: "whatsapp" | "sms"; sentAt: string; body: string; hasPicture: number; fromCrew: number };
@@ -161,7 +160,7 @@ export function makeStore(db: DatabaseSync) {
     /** Puts an archived site back. Its people are on it again on the days that they had. */
     restoreSite: (id: number) => void run("UPDATE sites SET archived = 0 WHERE id = ?", id),
 
-    // ----- people and crews -----
+    // ----- people -----
     people: () => all<Person>("SELECT id, name, mobile, leave_from AS leaveFrom, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
     /** The people with no mobile numbers. The boards and the crew link use this. */
     who: (): Who[] => store.people().map(({ id, name, leaveFrom, leaveUntil }) => ({ id, name, leaveFrom, leaveUntil })),
@@ -173,7 +172,7 @@ export function makeStore(db: DatabaseSync) {
     archivePerson: (id: number) => void run("UPDATE people SET archived = 1 WHERE id = ?", id),
     /** The people who were removed. The People page can put them back. */
     archivedPeople: () => all<{ id: number; name: string }>("SELECT id, name FROM people WHERE archived = 1 ORDER BY id"),
-    /** Puts a removed person back on the team. The person comes back on the sites and in the crews of before. */
+    /** Puts a removed person back on the team. The person comes back on the sites of before. */
     restorePerson(id: number) {
       const name = store.archivedPeople().find((p) => p.id === id)?.name;
       const same = name && sameName(name);
@@ -182,24 +181,6 @@ export function makeStore(db: DatabaseSync) {
     },
     /** Leave from one date to one date. An empty `until` ends the leave. An empty `from` means that the leave started before now. */
     setLeave: (id: number, from: string, until: string) => void run("UPDATE people SET leave_from = ?, leave_until = ? WHERE id = ?", until ? from : "", until, id),
-    /** Crews with their active members. The first member is the leading hand. */
-    crews(): Crew[] {
-      const rows = all<{ crewId: number; personId: number }>(
-        `SELECT m.crew_id AS crewId, m.person_id AS personId FROM crew_members m
-         JOIN people p ON p.id = m.person_id AND p.archived = 0 ORDER BY m.crew_id, m.position`,
-      );
-      const crews = new Map<number, Crew>();
-      for (const r of rows) crews.set(r.crewId, { id: r.crewId, memberIds: [...(crews.get(r.crewId)?.memberIds ?? []), r.personId] });
-      return [...crews.values()];
-    },
-    addCrew(memberIds: number[]): number {
-      if (memberIds.length < 2) throw new Error("Tick 2 or more people for a crew.");
-      return transaction(() => {
-        const id = Number(run("INSERT INTO crews DEFAULT VALUES").lastInsertRowid);
-        memberIds.forEach((personId, position) => run("INSERT INTO crew_members VALUES (?, ?, ?)", id, personId, position));
-        return id;
-      });
-    },
 
     // ----- the week -----
     /** The assignments of `weeks` weeks, from the Monday `weekStart`. It gives only the work days. In SQLite, `%w` is 0 for Sunday. */
@@ -235,12 +216,6 @@ export function makeStore(db: DatabaseSync) {
           run("UPDATE assignments SET person_id = ? WHERE person_id = 0 AND date = ?", personB, date);
         }
       });
-    },
-    /** Moves a crew: its people leave their other sites on that day and go to this site. */
-    placeCrew(crewId: number, siteId: number, date: string) {
-      const crew = store.crews().find((c) => c.id === crewId);
-      if (!crew) throw new Error("That crew does not exist. Reload the page.");
-      transaction(() => crew.memberIds.forEach((personId) => store.setPersonDays(personId, siteId, [date])));
     },
     /**
      * Changes the people on one site and day from the list `before` to the list `after`.

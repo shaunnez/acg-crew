@@ -20,20 +20,6 @@ beforeEach(() => {
 const on = (siteId: number, date: string) =>
   s.assignments(MON).filter((a) => a.siteId === siteId && a.date === date).map((a) => a.personId).sort();
 
-describe("crew move", () => {
-  it("moves every crew member to the new site for that day only", () => {
-    for (const p of [p1, p2, p3]) { s.assign(siteA, p, MON); s.assign(siteA, p, TUE); }
-    const crew = s.addCrew([p1, p2]);
-    s.placeCrew(crew, siteB, MON);
-    expect(on(siteA, MON)).toEqual([p3]);
-    expect(on(siteB, MON)).toEqual([p1, p2]);
-    expect(on(siteA, TUE)).toEqual([p1, p2, p3]);
-  });
-  it("needs two or more people in a crew", () => {
-    expect(() => s.addCrew([p1])).toThrow(/2 or more/);
-  });
-});
-
 describe("assign", () => {
   it("is safe to repeat", () => {
     s.assign(siteA, p1, MON);
@@ -336,12 +322,11 @@ describe("review fixes", () => {
     expect(s.canWrite(old)).toBe(false);
     expect(s.canWrite(stays)).toBe(true);
   });
-  it("refuses to put a crew on a site that is archived, and the crew stays on its site", () => {
-    const crew = s.addCrew([p1, p2]);
-    s.placeCrew(crew, siteA, MON);
+  it("refuses to put a person on a site that is archived, and the person stays on the first site", () => {
+    s.setPersonDays(p1, siteA, [MON]);
     s.archiveSite(siteB);
-    expect(() => s.placeCrew(crew, siteB, MON)).toThrow(/does not exist now/);
-    expect(on(siteA, MON)).toEqual([p1, p2]);
+    expect(() => s.setPersonDays(p1, siteB, [MON])).toThrow(/does not exist now/);
+    expect(on(siteA, MON)).toEqual([p1]);
   });
   it("keeps leave with a first day and a last day, and gives no mobile numbers to the boards", () => {
     s.setLeave(p1, "2027-01-04", "2027-01-15");

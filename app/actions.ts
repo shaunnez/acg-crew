@@ -35,11 +35,6 @@ function days(value: unknown): string[] {
 }
 
 // ----- the week -----
-export async function placeCrew(crewId: number, siteId: number, date: string) {
-  const s = await officeStore();
-  s.placeCrew(id(crewId), id(siteId), day(date));
-  rosterChanged(s);
-}
 /** The desktop board: takes one person off one site on one day. */
 export async function takeOff(siteId: number, personId: number, date: string) {
   const s = await officeStore();
@@ -81,10 +76,6 @@ export async function setLeave(form: FormData) {
   s.setLeave(id(form.get("person")), from, until);
   refresh();
   redirect(`/planner?week=${day(form.get("week"))}`, "replace");
-}
-export async function addCrew(memberIds: number[]) {
-  (await officeStore()).addCrew(memberIds.map(id));
-  refresh();
 }
 /** The board shows the number of new places one time: `copied` in the address. */
 export async function copyLastWeek(form: FormData) {

@@ -9,7 +9,7 @@ import type { BoardData } from "./board";
 
 /** The changes to one site that are not saved. `ticks` holds only the people that the user changed. `note` is set only if the user changed it. */
 type Draft = { ticks: Record<number, boolean>; note?: string };
-type SheetProps = Pick<BoardData, "people" | "crews" | "sites" | "assignments"> & { site: Site; day: string; draft?: Draft; onDraft: (draft?: Draft) => void };
+type SheetProps = Pick<BoardData, "people" | "sites" | "assignments"> & { site: Site; day: string; draft?: Draft; onDraft: (draft?: Draft) => void };
 
 /** One site and day as the user sees it: the saved crew `here` and the saved note, with the changes that are not saved. */
 function withDraft(site: Site, here: number[], people: Who[], draft: Draft = { ticks: {} }) {
@@ -22,7 +22,7 @@ function withDraft(site: Site, here: number[], people: Who[], draft: Draft = { t
 const nameList = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
 
 /** The crew for one site and day. The parent holds the changes that are not saved, so they stay when the user looks at a different site. */
-function Sheet({ site, day, people, crews, sites, assignments, draft, onDraft }: SheetProps) {
+function Sheet({ site, day, people, sites, assignments, draft, onDraft }: SheetProps) {
   const onDay = assignments.filter((a) => a.date === day);
   const here = onDay.filter((a) => a.siteId === site.id).map((a) => a.personId);
   const { ticked, note, noteChanged, changed } = withDraft(site, here, people, draft);
@@ -30,7 +30,6 @@ function Sheet({ site, day, people, crews, sites, assignments, draft, onDraft }:
   const [result, setResult] = useState("");
   const [busy, startTransition] = useTransition();
 
-  const leaders = new Set(crews.map((c) => c.memberIds[0]));
   const otherSite = (personId: number) => sites.find((s) => s.id === onDay.find((a) => a.personId === personId && a.siteId !== site.id)?.siteId);
   const onLeave = (p: Who) => isOnLeave(p, day);
   // Order: on this site, then free, then on a different site, then on leave.
@@ -83,8 +82,7 @@ function Sheet({ site, day, people, crews, sites, assignments, draft, onDraft }:
             <input type="checkbox" checked={ticked.includes(p.id)} onChange={() => change({ ...draft, ticks: { ...draft?.ticks, [p.id]: !ticked.includes(p.id) } })} />
             <span className="who">{p.name}</span>
             {other ? <span className="badge warn">On {other.name}</span>
-              : !here.includes(p.id) ? <span className="badge free">Free</span>
-              : leaders.has(p.id) ? <span className="muted">Leading hand</span> : null}
+              : !here.includes(p.id) ? <span className="badge free">Free</span> : null}
           </label>
         );
       })}
@@ -108,7 +106,7 @@ function Sheet({ site, day, people, crews, sites, assignments, draft, onDraft }:
 }
 
 /** The design "Manager · Assign crew": one day, the sites, and the crew for the site that is picked. `dayBefore` and `dayAfter` are the work days next to this day. */
-export function PhoneBoard({ initialDay: day, sites, people, crews, assignments, dayBefore, dayAfter }: BoardData & { dayBefore: string; dayAfter: string }) {
+export function PhoneBoard({ initialDay: day, sites, people, assignments, dayBefore, dayAfter }: BoardData & { dayBefore: string; dayAfter: string }) {
   const [siteId, setSiteId] = useState(0);
   /** The changes that are not saved, for each site id. The page makes a new board for each day, so a change of day drops them. */
   const [drafts, setDrafts] = useState<Record<number, Draft | undefined>>({});
@@ -146,7 +144,7 @@ export function PhoneBoard({ initialDay: day, sites, people, crews, assignments,
         {shown.length === 0 && <div className="muted">No site has work on this day. Add a site on a computer.</div>}
       </div>
       {site && (
-        <Sheet key={site.id} site={site} day={day} people={people} crews={crews} sites={sites} assignments={assignments}
+        <Sheet key={site.id} site={site} day={day} people={people} sites={sites} assignments={assignments}
           draft={drafts[site.id]} onDraft={(draft) => setDrafts((all) => ({ ...all, [site.id]: draft }))} />
       )}
     </main>

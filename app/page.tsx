@@ -17,7 +17,6 @@ function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?:
     sites: s.sites(),
     // The board needs no mobile numbers, so they stay on the server.
     people: s.who(),
-    crews: s.crews(),
     assignments: s.assignments(week),
   };
   // "Copy last week" puts the number of new places in the address.
@@ -27,7 +26,7 @@ function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?:
     : { ok: false, text: s.assignments(addDays(week, -7)).length === 0 ? "Last week has no people." : "Nothing to copy. The people of last week are already in this week." };
   return (
     <>
-      {/* The board has no key. So the search text and "Show crews" stay when the week changes. */}
+      {/* The board has no key. So the search text stays when the week changes. */}
       <div className="desktop-only"><Board {...data} note={note} /></div>
       {/* The key resets the selected day when the week changes. */}
       <div className="phone-only">

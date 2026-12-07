@@ -108,7 +108,6 @@ button:disabled { cursor: default; opacity: 0.6; }
 .chip.hit { background: var(--blue); border-color: var(--blue); color: #fff; }
 .chip.dim { background: none; border-color: transparent; color: var(--muted); font-weight: 500; }
 .chip.clash { background: var(--amber); border: 2px solid var(--warn-line); padding: 2px 8px; }
-.chip.crew { background: var(--blue-tint); border-color: var(--blue-line); }
 .chip.plain { background: var(--ground); }
 .chip.leave { background: var(--ground); border: 1px dashed var(--muted); color: var(--muted); }
 .chip.chosen { outline: 2px solid var(--ink); }
@@ -118,19 +117,11 @@ button.chip { cursor: pointer; }
 .tray { background: #fff; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }
 .tray .title { font-weight: 700; font-size: 14px; }
 .tray .hint { color: var(--muted); font-weight: 500; }
-.pick { min-height: 44px; padding: 0 12px; border-radius: 8px; background: var(--blue-tint); border: 1px solid var(--blue-line); color: var(--ink); font-weight: 600; font-size: 13px; cursor: grab; }
-.pick.on { background: var(--blue); border-color: var(--blue); color: #fff; }
-.new-crew { border-top: 1px solid var(--line-soft); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .side { flex: 0 0 272px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; background: #fff; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-weight: 600; font-size: 13px; }
-.side-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.side-tabs button { height: 44px; border-radius: 8px; border: 1px solid var(--edge); background: #fff; font-weight: 600; }
-.side-tabs button.active { border-color: var(--blue); background: var(--blue); color: #fff; font-weight: 700; }
+.side h2 { font-size: 16px; }
 .side-list { display: flex; flex-direction: column; gap: 6px; }
-.side .pick { padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.side .pick span { font-weight: 500; }
 .side-person { min-height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .side-person .chip { min-height: 32px; cursor: grab; }
-.side .title { font-weight: 700; }
 .side .hint { color: var(--muted); font-weight: 500; }
 .side-person .hint { text-align: right; }
 /* A narrow window has no room at the side. The panel goes below the board. */
@@ -139,7 +130,6 @@ button.chip { cursor: pointer; }
   .grid-scroll { flex: none; }
   .side { flex: none; position: static; max-height: none; }
   .side-list { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
-  .new-crew { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 }
 /* A short message at the bottom of the screen. */
 .toast { position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); background: var(--ink); color: #fff; border-radius: 10px; padding: 6px 6px 6px 16px; display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(26, 28, 30, 0.3); }

@@ -65,7 +65,7 @@ function RemovedPeople({ removed }: { removed: { id: number; name: string }[] })
   );
 }
 
-export function PeopleList({ people, removed, leaders, today }: { people: Person[]; removed: { id: number; name: string }[]; leaders: number[]; today: string }) {
+export function PeopleList({ people, removed, today }: { people: Person[]; removed: { id: number; name: string }[]; today: string }) {
   const [openId, setOpenId] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const [paste, setPaste] = useState(false);
@@ -121,7 +121,7 @@ export function PeopleList({ people, removed, leaders, today }: { people: Person
                     <div className="name">{p.name}</div>
                     {onLeave ? <div className="detail warn">On leave {p.leaveFrom > today ? `from ${longLabel(p.leaveFrom)} ` : ""}to {longLabel(p.leaveUntil)}</div>
                       : !p.mobile ? <div className="detail warn">No mobile number. Messages cannot reach {p.name}.</div>
-                      : <div className="detail">{p.mobile}{leaders.includes(p.id) ? " · Leading hand" : ""}</div>}
+                      : <div className="detail">{p.mobile}</div>}
                   </div>
                   {!p.mobile && !onLeave ? (
                     <button className="btn dark small" onClick={() => setOpenId(p.id)}>Add mobile</button>
