@@ -72,8 +72,7 @@ async function Send({ board, day }: { board: string; day?: string }) {
           </div>
           <div className="steps">
             <div className="step"><span className="n">1</span><span className="t">Press the button below. WhatsApp opens.</span></div>
-            <div className="step"><span className="n">2</span><span className="t">Pick your crew group.</span></div>
-            <div className="step"><span className="n">3</span><span className="t">Press send. The message and the link are already there.</span></div>
+            <div className="step"><span className="n">2</span><span className="t">Press send. The message and the link are already there.</span></div>
           </div>
           {changes.length > 0 ? (
             <div className="strip warn">

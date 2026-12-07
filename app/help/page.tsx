@@ -59,29 +59,39 @@ export default function HelpPage() {
 
           <Part title="1. Set up, one time" steps={[
             'Open "People". Type a name and a mobile number. Press "Add person". Do this for each person.',
-            'Open "Sites". Type the site name, the address and the first day. Press "Save site". Do this for each site.',
+            'Open "Sites". Type the site name, the address and the first day. Choose the type of work. Press "Save site". Do this for each site.',
             'Open "Settings". Tick the days that your team works. Press "Save work days".',
           ]} shots={[
             { file: "people", text: 'The page "People". The form "Add a person" is on the right.' },
             { file: "sites", text: 'The page "Sites".' },
           ]}>
-            <div className="panel">The app gives each person a PIN of 4 digits. No two people have the same PIN. To change a PIN, press &quot;Edit&quot; next to the person.</div>
+            <div className="panel">
+              The app gives each person a PIN of 4 digits. No two people have the same PIN. Tell each person their PIN. The person types it one time on the crew link.
+              To change a PIN, press &quot;Edit&quot; next to the person.
+            </div>
+            <div className="panel">
+              If the type of work is not in the list, press &quot;Other&quot; and type it. The site form shows the new type as a button from then on.
+              To change or remove the buttons, open &quot;Settings&quot; and change the list &quot;Types of work&quot;.
+            </div>
           </Part>
 
           <Part title="2. Make the roster on a computer" steps={[
             'Open "Week by site". Use the arrows at the top to change the week.',
-            'Drag a name from the list "People" to a site and a day.',
+            'Drag a name from the list "People" above the board to a site and a day.',
             "To move a person, drag the name to a different site or a different day.",
             'To take a person off a site, press the × next to the name. Then press "Yes, take off".',
             'If this week is almost the same as last week, press "Copy last week". Then change what is different.',
           ]} shots={[
-            { file: "board", text: 'The page "Week by site". The sites are on the left. The list "People" is on the right. An amber name shows a clash.' },
+            { file: "board", text: 'The page "Week by site". The list "People" is above the board. Each person has a colour. A name with an amber ring shows a clash.' },
             { file: "board-pick", text: 'If you cannot drag, click a name in the list "People". Here, Dave is picked. Press "Put here" on a site and day.' },
             { file: "board-take-off", text: "The × next to a name asks one question before it takes the person off." },
           ]}>
             <div className="panel">
               While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day.
               If you drop the name on a red box, nothing changes. A message at the bottom gives the reason.
+            </div>
+            <div className="panel">
+              Below each name in the list &quot;People&quot; there is one small box for each day. A green box shows a free day. A red box shows a day on a site. A grey box shows leave.
             </div>
           </Part>
 
@@ -98,7 +108,7 @@ export default function HelpPage() {
             'Press "Send to WhatsApp group".',
             'Choose "Full week" or "Tomorrow only".',
             'Press "Open WhatsApp". WhatsApp opens with the message and the link.',
-            "Pick your crew group. Press send.",
+            "In WhatsApp, press send.",
           ]} shots={[
             { file: "send", text: 'The page "Send to WhatsApp group". It shows the message that the group gets.' },
           ]}>
@@ -108,16 +118,21 @@ export default function HelpPage() {
             </div>
           </Part>
 
-          <Part title="5. What the crew sees" shots={[
-            { file: "crew-all", text: '"All sites" for one day.', phone: true },
+          <Part title="5. What the crew sees" steps={[
+            "The person opens the link from the WhatsApp group.",
+            'The first time, the person types their PIN and presses "Show my week". The phone remembers the person.',
+            '"My week" shows first: the next shift and the other jobs of that person.',
+            '"All sites" shows each site for a day, with the people and the start time.',
+          ]} shots={[
+            { file: "crew-pin", text: "The first time: the PIN.", phone: true },
             { file: "crew-mine", text: '"My week" for one person.', phone: true },
+            { file: "crew-all", text: '"All sites" for one day.', phone: true },
           ]}>
-            <div>The crew opens the link from the WhatsApp group. They do not sign in.</div>
-            <ul>
-              <li>&quot;All sites&quot; shows each site for a day, with the people and the start time.</li>
-              <li>&quot;My week&quot; shows the jobs of one person. The person picks a name one time.</li>
-              <li>Each site has a button that opens the address in a map.</li>
-            </ul>
+            <div className="panel">
+              The PIN of each person is on the page &quot;People&quot;. The PIN tells the app which person looks at the roster. It hides nothing:
+              &quot;All sites&quot; shows all people to each person who has the crew link.
+            </div>
+            <div>Each site has a button that opens the address in a map.</div>
           </Part>
 
           <Part title="6. Leave, and people who go" steps={[
@@ -151,7 +166,7 @@ export default function HelpPage() {
 
           <Part title="8. The other pages">
             <ul>
-              <li>&quot;Two weeks by person&quot; shows 2 weeks for each person. Use it to add a job of some days, or to add leave.</li>
+              <li>&quot;Two weeks by person&quot; shows 2 weeks for each person. Use it to add a job of some days, or to add leave. While you drag a bar, a box shows where the drop goes.</li>
               <li>&quot;Days on site&quot; compares the days that you planned for a site with the days that have people.</li>
             </ul>
           </Part>
@@ -162,7 +177,6 @@ export default function HelpPage() {
               <li>The job messages on &quot;Two weeks by person&quot;.</li>
               <li>&quot;Text the link&quot; on &quot;Who can use it&quot;.</li>
               <li>&quot;Save and notify&quot; on a phone. It saves the roster, but it sends no message.</li>
-              <li>The PIN of a person. The app keeps the PIN, but no screen asks for it yet.</li>
             </ul>
             <div>To tell the crew, use &quot;Send to WhatsApp group&quot;.</div>
           </Part>

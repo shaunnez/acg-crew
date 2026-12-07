@@ -23,16 +23,19 @@ There are two links. There are no passwords and no accounts.
 2. Open "Sites". Add each site with a name, an address and a first day.
 3. Open "Settings". Tick the days that the team works.
 
-The app gives each person a PIN of 4 digits. No two people have the same PIN. "Edit" on the page "People" changes it. No screen asks for the PIN yet.
+The app gives each person a PIN of 4 digits. No two people have the same PIN. "Edit" on the page "People" changes it. The person types the PIN one time on the crew link.
+
+The site form has one button for each type of work. "Other" lets the user type a new type, which becomes a button. The list "Types of work" on the page "Settings" changes the buttons.
 
 ### Make the roster
 
 1. Open "Week by site" on a computer.
-2. Drag a name from the list "People" to a site and a day.
+2. Drag a name from the list "People" above the board to a site and a day.
 3. To move a person, drag the name to a different site or a different day.
 4. To take a person off a site, press the × next to the name. Then press "Yes, take off".
 5. If this week is almost the same as last week, press "Copy last week".
 
+Each person has a colour. Below each name in the list "People", a green box is a free day and a red box is a day on a site.
 While you drag a name, a blue box shows where the person can go. A red box shows that the person is on leave or on a different site on that day. A drop on a red box changes nothing, and a message gives the reason.
 
 On a phone, "Week by site" shows one day. Press a site, tick the people, then press "Save and notify".
@@ -42,9 +45,10 @@ On a phone, "Week by site" shows one day. Press a site, tick the people, then pr
 1. Press "Send to WhatsApp group".
 2. Choose "Full week" or "Tomorrow only".
 3. Press "Open WhatsApp". WhatsApp opens with the message and the crew link.
-4. Pick the crew group. Press send.
+4. In WhatsApp, press send.
 
-The crew link always shows the latest roster. Each person can pick a name to see only their own jobs.
+The crew link always shows the latest roster. It asks for the PIN one time. Then it opens "My week", with the jobs of that person. "All sites" shows all people.
+The PIN tells the app which person looks. It hides nothing: each person with the crew link can open "All sites".
 WhatsApp shows a small picture of the board below a message that has the crew link.
 
 ### Keep the links safe
@@ -62,7 +66,6 @@ The office can choose the words at the end of the crew link, for example `/c/acg
 | The job messages to each person at 5:00 pm | Test. No message goes to a phone. The fake chat pages show the messages. |
 | "Text the link" on "Who can use it" | Test. No text message goes out. A test page shows the message with the link. |
 | "Save and notify" on a phone | It saves the roster. The notice goes only to the fake group chat. |
-| The PIN of each person | The app keeps it. No screen asks for it yet. |
 
 Real job messages need the WhatsApp API of Meta, with a Meta business account for the company. That work is not started.
 
@@ -129,6 +132,7 @@ This erases the roster, the people, the sites and the links. There is no way bac
 
 - Office link `/o/<token>`: asks for a name and one question, then keeps the device signed in. It can change data. The name shows in the list of devices.
 - Crew link `/c/<token>`: shows the roster. It cannot change data and it shows no mobile numbers. The token is random, or it is the words that the office chose.
+- The PIN on the crew link: the server checks it and gives the id of the person to the phone. The phone remembers the id. The page gets no PIN.
 - "Make new links" on the "Who can use it" page stops the old links and signs out all other devices.
 - "Remove" of one device also makes a new office link. The other devices stay signed in.
 
@@ -143,7 +147,7 @@ This erases the roster, the people, the sites and the links. There is no way bac
 | People | `/people` |
 | Send to WhatsApp group | `/send` |
 | Who can use it | `/access` |
-| Settings: the work days of the week | `/settings` |
+| Settings: the work days of the week and the types of work | `/settings` |
 | Help | `/help` |
 | Crew link | `/c/<token>` |
 | Fake group chat | `/mock-whatsapp` |
@@ -184,4 +188,3 @@ This runs the type check, the lint, and the unit tests. `npm run build` makes a 
 - Drag and drop on a phone. The week board uses HTML5 drag and drop, which does not work with touch.
 - Real WhatsApp messages to each person.
 - A real text message for the office link.
-- A use for the PIN of each person.

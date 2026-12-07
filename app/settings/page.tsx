@@ -1,14 +1,15 @@
 import { WEEK } from "@/lib/roster";
 import { store } from "@/lib/store";
-import { saveWorkDays } from "../actions";
+import { saveWorkDays, saveWorkTypes } from "../actions";
 import { OfficeShell } from "../office-shell";
 import { SubmitButton } from "../submit-button";
 
 export const metadata = { title: "Settings · ACG roster" };
 
-/** `result` is from the address: "saved" after a save, "days" after a save with no day ticked. */
-function WorkDays({ result }: { result?: "saved" | "days" }) {
+/** `result` is from the address: "saved" after a save of the days, "days" after a save with no day ticked, "types" after a save of the types of work. */
+function WorkDays({ result }: { result?: "saved" | "days" | "types" }) {
   const work = store().workDays();
+  const types = store().workTypes();
   return (
     <main className="page">
       <div className="card-row">
@@ -32,6 +33,19 @@ function WorkDays({ result }: { result?: "saved" | "days" }) {
           {result === "days" && <div className="form-error" role="alert">Tick one day or more. Then save again.</div>}
           <SubmitButton className="btn primary big">Save work days</SubmitButton>
         </form>
+        <form className="card" action={saveWorkTypes}>
+          <div>
+            <h1>Types of work</h1>
+            <div className="sub">The site form shows one button for each type. Write one type on each line.</div>
+          </div>
+          <div className="field">
+            <label htmlFor="work-types" className="sr-only">Types of work</label>
+            <textarea id="work-types" name="types" className="input" style={{ height: 220 }} defaultValue={types.join("\n")} />
+          </div>
+          <div className="muted small">To remove a type, delete its line. A site that has the type keeps it.</div>
+          {result === "types" && <div className="strip ok" role="status">Saved. The site form has {types.length} {types.length === 1 ? "type" : "types"} of work.</div>}
+          <SubmitButton className="btn primary big">Save types of work</SubmitButton>
+        </form>
       </div>
     </main>
   );
@@ -39,5 +53,5 @@ function WorkDays({ result }: { result?: "saved" | "days" }) {
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { saved, error } = await searchParams;
-  return <OfficeShell active="settings"><WorkDays result={error === "days" ? "days" : saved ? "saved" : undefined} /></OfficeShell>;
+  return <OfficeShell active="settings"><WorkDays result={error === "days" ? "days" : saved === "types" ? "types" : saved ? "saved" : undefined} /></OfficeShell>;
 }

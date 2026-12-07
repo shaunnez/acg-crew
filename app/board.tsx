@@ -3,7 +3,7 @@
 import { Link } from "./link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, placeProblems, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
+import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, personColor, placeProblems, SITE_COLORS, type Assignment, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
 import { movePerson, setPersonDays, takeOff } from "./actions";
 import { Toast, type ToastData } from "./toast";
@@ -18,14 +18,15 @@ export type BoardData = {
 };
 /** The result of "Copy last week". */
 export type Note = { ok: boolean; text: string };
-type Chip = { label: string; personId: number; look: "normal" | "hit" | "dim" | "clash" };
+type Chip = { label: string; personId: number; look: "normal" | "clash" };
+/** The colour of a person, as the style of the name. */
+const tone = (personId: number) => { const { bg, ink } = personColor(personId); return { background: bg, color: ink }; };
 /** A person that the user moves to a site and day. `from` is the cell that the name comes from. A name from the side panel has no `from`. */
 type Move = { personId: number; from?: { siteId: number; date: string } };
 
 export function Board({ days, sites, people, assignments, note }: BoardData & { note?: Note }) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  /** The id of the person that is picked with a click in the side panel. 0 if nobody is picked. */
+  /** The id of the person that is picked with a click in the list "People". 0 if nobody is picked. */
   const [picked, setPicked] = useState(0);
   /** The person that the user drags now. */
   const [dragging, setDragging] = useState<Move | null>(null);
@@ -37,8 +38,6 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
   const [busy, startTransition] = useTransition();
 
   const nameOf = namesById(people);
-  const q = query.trim().toLowerCase();
-  const hits = (personId: number) => q !== "" && (nameOf.get(personId) ?? "").toLowerCase().includes(q);
   const inClash = new Set(findClashes(assignments).map((c) => `${c.date}|${c.personId}`));
   const leaveOn = (personId: number, date: string) => people.some((p) => p.id === personId && isOnLeave(p, date));
   const onDay = (date: string) => assignments.filter((a) => a.date === date);
@@ -47,13 +46,11 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
     return onDay(date).filter((a) => a.siteId === siteId).map(({ personId }) => {
       const clash = inClash.has(`${date}|${personId}`);
       const leave = leaveOn(personId, date);
-      // A clash stays amber while a search is active.
-      return { personId, label: `${nameOf.get(personId)}${leave ? " · on leave" : ""}${clash ? " !" : ""}`, look: hits(personId) ? "hit" : clash || leave ? "clash" : q ? "dim" : "normal" };
+      return { personId, label: `${nameOf.get(personId)}${leave ? " · on leave" : ""}${clash ? " !" : ""}`, look: clash || leave ? "clash" : "normal" };
     });
   }
 
   const cells = sites.map((site) => days.map((date) => chipsFor(site.id, date)));
-  const found = cells.flat(2).filter((c) => c.look === "hit").length;
 
   const say = (text: string, error = false) => setToast((before) => ({ id: (before?.id ?? 0) + 1, text, error }));
   /** Runs an action and then shows `done` as a toast. The result of "Copy last week" goes off the page, because it is not about this action. */
@@ -105,6 +102,12 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
     const free = days.filter((d) => !isOnLeave(p, d) && !assignments.some((a) => a.personId === p.id && a.date === d));
     return free.length === days.length ? "Free all week" : free.length === 0 ? "No free day" : `Free ${free.map(dayName).join(", ")}`;
   }
+  /** One day of a person, for the small box below the name: free, on a site, or on leave. */
+  function dayBox(p: Who, date: string): { look: "free" | "on" | "leave"; text: string } {
+    if (isOnLeave(p, date)) return { look: "leave", text: "on leave" };
+    const on = onDay(date).filter((a) => a.personId === p.id).map((a) => sites.find((s) => s.id === a.siteId)?.name);
+    return on.length > 0 ? { look: "on", text: `on ${on.join(" and ")}` } : { look: "free", text: "free" };
+  }
   const warning = clashText(assignments, people, sites);
 
   return (
@@ -116,88 +119,86 @@ export function Board({ days, sites, people, assignments, note }: BoardData & { 
         <div className="strip ok">No clashes this week.</div>
       )}
 
-      <div className="toolbar">
-        <label htmlFor="find" className="sr-only">Find a person</label>
-        <input id="find" type="search" placeholder="Find a person" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <span className="muted small">
-          {q === "" ? "Type a name. The board highlights that person on each day." : found > 0 ? `Found in ${found} places this week.` : "No person has that name."}
-        </span>
-      </div>
-
-      <div className="board-cols">
-        {sites.length === 0 ? (
-          <div className="tray grid-scroll"><span>No sites yet.</span><Link href={`/sites?week=${days[0]}`}>Add a site</Link></div>
-        ) : (
-          <div className="grid-scroll">
-            <div className="grid" style={{ "--days": days.length } as React.CSSProperties}>
-              <div className="grid-row grid-head">
-                <div className="corner">Site</div>
-                {days.map((date) => <div key={date} className="day-head">{dayLabel(date)}</div>)}
-              </div>
-              {sites.map((site, row) => (
-                <div key={site.id} className="grid-row sites">
-                  <div className="site-head">
-                    <div className="name">
-                      <span className="dot" style={{ background: SITE_COLORS[site.color].dot }} />
-                      {/* The name opens the site, to change it or archive it. */}
-                      <Link href={`/sites?edit=${site.id}&week=${days[0]}`}>{site.name}</Link>
-                    </div>
-                    <div className="job">{[site.work, site.startTime, site.shift === "night" && "Night shift"].filter(Boolean).join(" · ")}</div>
-                  </div>
-                  {days.map((date, col) => {
-                    const chips = cells[row][col];
-                    const cell = `${site.id}|${date}`;
-                    // While the user moves a person, each cell shows if the person can go there.
-                    const state = !moving || isFrom(moving, site.id, date) ? "" : problem(moving, site.id, date) ? " bad" : " good";
-                    return (
-                      <div
-                        key={date}
-                        className={`cell${chips.length === 0 ? " empty" : ""}${state}${over === cell ? " over" : ""}`}
-                        style={chips.length > 0 ? { background: SITE_COLORS[site.color].tint } : undefined}
-                        onDragEnter={(e) => dragOver(e, cell)}
-                        onDragOver={(e) => dragOver(e, cell)}
-                        // The drag can go to a chip in this cell. Then it is not out of the cell.
-                        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((now) => (now === cell ? "" : now)); }}
-                        // A drag of other things, for example of a link, is not a person.
-                        onDrop={(e) => { e.preventDefault(); setOver(""); setDragging(null); if (dragging) put(dragging, site, date); }}
-                        // A click on the empty part of a red cell gives the reason. The person stays picked.
-                        onClick={(e) => { if (moving && state === " bad" && e.target === e.currentTarget) say(`${problem(moving, site.id, date)} Nothing changed.`, true); }}
-                      >
-                        {chips.map((chip) => (
-                          // The full name row is the handle for a drag. Only the "×" is a button.
-                          <div key={chip.personId} className={`chip ${chip.look}`} {...dragProps({ personId: chip.personId, from: { siteId: site.id, date } })}>
-                            <span>{chip.label}</span>
-                            <button className="chip-x" aria-label={`Take ${nameOf.get(chip.personId)} off ${site.name} on ${dayLabel(date)}`} onClick={() => setAsking({ personId: chip.personId, site, date })}>&times;</button>
-                          </div>
-                        ))}
-                        {pickedName && state === " good" && <button className="put" aria-label={`Put here: ${site.name}, ${dayLabel(date)}`} onClick={() => put({ personId: picked }, site, date)}>Put here</button>}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* The people stay in view while the page scrolls. So a drag to each site and day is short. */}
-        <aside className="side" aria-label="People">
+      {/* The people stay in view while the page scrolls. So a drag to each site and day is short. */}
+      <section className="people-bar" aria-label="People">
+        <div className="people-head">
           <h2>People · {people.length}</h2>
-          <div className="side-list">
-            {people.map((p) => (
-              <div key={p.id} className="side-person">
-                <button className={`chip plain${picked === p.id ? " chosen" : ""}`} aria-pressed={picked === p.id} onClick={() => setPicked(picked === p.id ? 0 : p.id)} {...dragProps({ personId: p.id })}>{p.name}</button>
-                <span className="hint">{freeText(p)}</span>
+          <span className="hint">
+            {pickedName ? `${pickedName} is picked. Press "Put here" on a site and day.`
+              : 'Drag a name to a site and day. Or click a name, then press "Put here". To take a person off a site, press the × next to the name. Below each name, a green box is a free day and a red box is a day on a site.'}
+          </span>
+        </div>
+        <div className="people-list">
+          {people.map((p) => (
+            <div key={p.id} className="person">
+              <button className={`chip${picked === p.id ? " chosen" : ""}`} style={tone(p.id)} aria-pressed={picked === p.id} onClick={() => setPicked(picked === p.id ? 0 : p.id)} {...dragProps({ personId: p.id })}>{p.name}</button>
+              {/* A screen reader gets the same facts as one sentence. */}
+              <div className="day-boxes" role="img" aria-label={freeText(p)}>
+                {days.map((date) => {
+                  const box = dayBox(p, date);
+                  return <span key={date} className={`day-box ${box.look}`} title={`${dayLabel(date)}: ${box.text}`}>{dayName(date)[0]}</span>;
+                })}
+              </div>
+            </div>
+          ))}
+          {people.length === 0 && <div className="hint">No people yet. <Link href="/people">Add a person</Link></div>}
+        </div>
+      </section>
+
+      {sites.length === 0 ? (
+        <div className="tray grid-scroll"><span>No sites yet.</span><Link href={`/sites?week=${days[0]}`}>Add a site</Link></div>
+      ) : (
+        <div className="grid-scroll">
+          <div className="grid" style={{ "--days": days.length } as React.CSSProperties}>
+            <div className="grid-row grid-head">
+              <div className="corner">Site</div>
+              {days.map((date) => <div key={date} className="day-head">{dayLabel(date)}</div>)}
+            </div>
+            {sites.map((site, row) => (
+              <div key={site.id} className="grid-row sites">
+                <div className="site-head">
+                  <div className="name">
+                    <span className="dot" style={{ background: SITE_COLORS[site.color].dot }} />
+                    {/* The name opens the site, to change it or archive it. */}
+                    <Link href={`/sites?edit=${site.id}&week=${days[0]}`}>{site.name}</Link>
+                  </div>
+                  <div className="job">{[site.work, site.startTime, site.shift === "night" && "Night shift"].filter(Boolean).join(" · ")}</div>
+                </div>
+                {days.map((date, col) => {
+                  const chips = cells[row][col];
+                  const cell = `${site.id}|${date}`;
+                  // While the user moves a person, each cell shows if the person can go there.
+                  const state = !moving || isFrom(moving, site.id, date) ? "" : problem(moving, site.id, date) ? " bad" : " good";
+                  return (
+                    <div
+                      key={date}
+                      className={`cell${chips.length === 0 ? " empty" : ""}${state}${over === cell ? " over" : ""}`}
+                      style={chips.length > 0 ? { background: SITE_COLORS[site.color].tint } : undefined}
+                      onDragEnter={(e) => dragOver(e, cell)}
+                      onDragOver={(e) => dragOver(e, cell)}
+                      // The drag can go to a chip in this cell. Then it is not out of the cell.
+                      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((now) => (now === cell ? "" : now)); }}
+                      // A drag of other things, for example of a link, is not a person.
+                      onDrop={(e) => { e.preventDefault(); setOver(""); setDragging(null); if (dragging) put(dragging, site, date); }}
+                      // A click on the empty part of a red cell gives the reason. The person stays picked.
+                      onClick={(e) => { if (moving && state === " bad" && e.target === e.currentTarget) say(`${problem(moving, site.id, date)} Nothing changed.`, true); }}
+                    >
+                      {chips.map((chip) => (
+                        // The full name row is the handle for a drag. Only the "×" is a button.
+                        <div key={chip.personId} className={`chip ${chip.look}`} style={tone(chip.personId)} {...dragProps({ personId: chip.personId, from: { siteId: site.id, date } })}>
+                          <span>{chip.label}</span>
+                          <button className="chip-x" aria-label={`Take ${nameOf.get(chip.personId)} off ${site.name} on ${dayLabel(date)}`} onClick={() => setAsking({ personId: chip.personId, site, date })}>&times;</button>
+                        </div>
+                      ))}
+                      {pickedName && state === " good" && <button className="put" aria-label={`Put here: ${site.name}, ${dayLabel(date)}`} onClick={() => put({ personId: picked }, site, date)}>Put here</button>}
+                    </div>
+                  );
+                })}
               </div>
             ))}
-            {people.length === 0 && <div className="hint">No people yet. <Link href="/people">Add a person</Link></div>}
           </div>
-          <div className="hint">
-            {pickedName ? `${pickedName} is picked. Press "Put here" on a site and day.`
-              : 'Drag a name from this list to a site and day. Or click a name, then press "Put here". To move a person, drag the name to a different site or day. To take a person off a site, press the × next to the name.'}
-          </div>
-        </aside>
-      </div>
+        </div>
+      )}
       {asking && (
         // "Esc" closes the window. A new render gives a new `ref` function, so the window opens only if it is closed.
         <dialog className="modal" aria-labelledby="ask-title" ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }} onClose={() => setAsking(null)}>

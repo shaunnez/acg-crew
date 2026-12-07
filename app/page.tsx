@@ -26,7 +26,7 @@ function WeekBoard({ week, day, copied }: { week: string; day?: string; copied?:
     : { ok: false, text: s.assignments(addDays(week, -7)).length === 0 ? "Last week has no people." : "Nothing to copy. The people of last week are already in this week." };
   return (
     <>
-      {/* The board has no key. So the search text stays when the week changes. */}
+      {/* The board has no key. So the picked person stays when the week changes. */}
       <div className="desktop-only"><Board {...data} note={note} /></div>
       {/* The key resets the selected day when the week changes. */}
       <div className="phone-only">

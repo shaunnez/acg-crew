@@ -20,7 +20,37 @@ export const SITE_COLORS = [
   { dot: "#9D174D", tint: "#F9DCE8" },
 ];
 
+/** The types of work that a new database starts with. The office changes the list on the page "Settings". */
 export const WORK_TYPES = ["Grinding", "Polishing", "Bush hammering", "Floor prep", "Sealing", "Repairs"];
+/** The value of the choice "Other" in the site form. Then the type of work is the text that the user typed. */
+export const OTHER_WORK = "__other";
+
+const INK = "#1a1c1e";
+/** The brightness of a colour, from 0 (black) to 1 (white), as the contrast rule of WCAG defines it. */
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** The contrast of 2 colours, from 1 to 21. Text is easy to read from 4.5. */
+export function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+/**
+ * The colour of a person on the week board: a background, and black or white for the text.
+ * The colour comes from the id, so a person keeps the colour. People with ids that are near get colours that are far apart.
+ */
+export function personColor(id: number): { bg: string; ink: string } {
+  const hue = (id * 137.508) % 360;
+  // A light colour, then a dark colour. A colour in the middle is hard to read with black and with white.
+  const [s, l] = id % 2 ? [0.7, 0.82] : [0.6, 0.3];
+  const part = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+  };
+  const bg = `#${part(0)}${part(8)}${part(4)}`;
+  return { bg, ink: contrast(bg, INK) >= contrast(bg, "#ffffff") ? INK : "#ffffff" };
+}
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { deviceLabel, officeStore, officeToken, origin, signInDevice } from "@/lib/auth";
-import { isIsoDate, longLabel, mondayOf, todayIso, weekMessage, workDays, WORK_TYPES } from "@/lib/roster";
+import { isIsoDate, longLabel, mondayOf, OTHER_WORK, todayIso, weekMessage, workDays } from "@/lib/roster";
 import { PersonError, type SiteInput, type Store } from "@/lib/store";
 import { weekPicture } from "./week-picture";
 
@@ -120,22 +120,26 @@ export async function saveSite(_before: SiteFormState, form: FormData): Promise<
   const firstDay = text(form, "firstDay");
   const days = Number(text(form, "days"));
   const work = text(form, "work");
+  // "Other": the type of work is the text that the user typed.
+  const other = work === OTHER_WORK ? text(form, "otherWork") : "";
   const input: SiteInput = {
     name: text(form, "name"),
     address: text(form, "address"),
-    work: WORK_TYPES.includes(work) ? work : "",
+    work: (work === OTHER_WORK ? other : work).replace(/\s+/g, " ").slice(0, 40),
     firstDay: dateOf(form, "firstDay"),
     days: Number.isInteger(days) && days > 0 ? days : 1,
     startTime: text(form, "startTime"),
     shift: text(form, "shift") === "night" ? "night" : "day",
     note: text(form, "note"),
   };
-  // The form to change a site has these 2 fields. The form to add a site does not.
+  // A form with no such field changes nothing in that field.
   if (form.has("bring")) input.bring = text(form, "bring");
   if (form.has("contact")) input.contact = text(form, "contact");
   if (!input.name) return { error: "Type a site name.", values: input };
   // A date field gives a date or no text. An old browser can give other text.
   if (firstDay && !input.firstDay) return { error: "Choose the first day from the calendar.", values: input };
+  // The site form shows a new type as a button from now on.
+  if (other) s.setWorkTypes([...s.workTypes(), other]);
   const editId = text(form, "id");
   if (editId) s.updateSite(id(editId), input);
   else s.addSite(input);
@@ -222,6 +226,13 @@ export async function saveWorkDays(form: FormData) {
   // A person can have a job message for a day that is not a work day now. That person gets a change message.
   rosterChanged(s);
   redirect("/settings?saved=1", "replace");
+}
+
+/** The form "Types of work": one type on each line. */
+export async function saveWorkTypes(form: FormData) {
+  (await officeStore()).setWorkTypes(String(form.get("types") ?? "").split("\n"));
+  refresh();
+  redirect("/settings?saved=types", "replace");
 }
 
 // ----- sending (mock) and access -----

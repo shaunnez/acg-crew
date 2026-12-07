@@ -76,11 +76,21 @@ button:disabled { cursor: default; opacity: 0.6; }
 .strip.ok { background: #ddf1d2; border: 1px solid #2f7d32; font-weight: 600; color: #1f5a22; }
 /* A note that is not good news and not a warning. */
 .strip.note { background: var(--ground); font-weight: 600; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.toolbar input { flex: 1 1 220px; max-width: 320px; min-width: 0; height: 44px; border-radius: 8px; border: 1px solid var(--edge); padding: 0 12px; font-size: 16px; background: #fff; }
-/* The board is at the left. The crews and the people are in a panel at the right, which stays in view. */
-.board-cols { display: flex; gap: 16px; align-items: flex-start; }
-.grid-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+/* The people are above the board. On a screen that is high, they stay in view while the page scrolls. */
+.people-bar { background: #fff; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-weight: 600; font-size: 13px; }
+@media (min-height: 700px) { .people-bar { position: sticky; top: 0; z-index: 3; box-shadow: 0 2px 8px rgba(26, 28, 30, 0.12); } }
+.people-head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.people-head h2 { font-size: 16px; }
+.people-bar .hint { color: var(--muted); font-weight: 500; }
+.people-list { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.person { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.person .chip { min-height: 32px; cursor: grab; }
+/* One small box for each day of the week below a name. Green: the person is free. Red: the person is on a site. Grey: leave. */
+.day-boxes { display: flex; gap: 2px; }
+.day-box { width: 17px; height: 17px; border-radius: 4px; border: 2px solid #2f7d32; color: #1f5a22; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; }
+.day-box.on { border-color: #b91c1c; color: #8f1616; }
+.day-box.leave { border-color: var(--edge); color: var(--muted); background: var(--ground); }
+.grid-scroll { min-width: 0; overflow-x: auto; }
 .grid { min-width: 760px; display: flex; flex-direction: column; gap: 8px; }
 /* `--days` is the number of work days that the grid shows. The page sets it. */
 .grid-row { display: grid; grid-template-columns: 190px repeat(var(--days), minmax(0, 1fr)); gap: 8px; font-weight: 600; font-size: 13px; }
@@ -104,19 +114,19 @@ button:disabled { cursor: default; opacity: 0.6; }
 .cell.good:is(.over, :hover) { outline: 3px solid var(--blue); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(42, 111, 145, 0.14); }
 .cell.bad { cursor: not-allowed; }
 .cell.bad:is(.over, :hover) { outline: 3px solid var(--danger); outline-offset: -3px; box-shadow: inset 0 0 0 999px rgba(154, 52, 18, 0.16); }
-.chip { background: #fff; border: 1px solid #c9c6bf; border-radius: 6px; padding: 3px 9px; font-weight: 600; font-size: 13px; }
-.chip.hit { background: var(--blue); border-color: var(--blue); color: #fff; }
-.chip.dim { background: none; border-color: transparent; color: var(--muted); font-weight: 500; }
-.chip.clash { background: var(--amber); border: 2px solid var(--warn-line); padding: 2px 8px; }
-.chip.plain { background: var(--ground); }
+.chip { background: #fff; border: 1px solid rgba(26, 28, 30, 0.25); border-radius: 6px; padding: 3px 9px; font-weight: 600; font-size: 13px; }
+/* A name has the colour of the person. So a clash shows as an amber ring, not as an amber name. */
+.chip.clash { border: 2px solid var(--warn-line); padding: 2px 8px; box-shadow: 0 0 0 3px var(--amber); }
 .chip.leave { background: var(--ground); border: 1px dashed var(--muted); color: var(--muted); }
 .chip.chosen { outline: 2px solid var(--ink); }
 button.chip { cursor: pointer; }
 /* On the board, each name is one row as wide as the day. The row is the handle for a drag. */
-.cell .chip { width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 2px; cursor: grab; }
+.cell .chip { width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-right: 2px; cursor: grab; }
 .cell .chip.clash { padding-right: 1px; }
-.chip-x { flex-shrink: 0; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
-.chip-x:hover { background: var(--danger); color: #fff; }
+/* A long name goes on 2 lines, and breaks in a word if it must. So the "×" stays in the name box. */
+.cell .chip > span { min-width: 0; overflow-wrap: anywhere; }
+.chip-x { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.chip-x:hover { background: #fff; color: var(--danger); }
 /* A question in a window above the page. */
 .modal { width: 420px; max-width: calc(100vw - 32px); border: 0; border-radius: 12px; padding: 24px; color: var(--ink); font-size: 15px; }
 .modal[open] { display: flex; flex-direction: column; gap: 14px; }
@@ -126,20 +136,6 @@ button.chip { cursor: pointer; }
 .tray { background: #fff; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }
 .tray .title { font-weight: 700; font-size: 14px; }
 .tray .hint { color: var(--muted); font-weight: 500; }
-.side { flex: 0 0 272px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; background: #fff; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-weight: 600; font-size: 13px; }
-.side h2 { font-size: 16px; }
-.side-list { display: flex; flex-direction: column; gap: 6px; }
-.side-person { min-height: 36px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.side-person .chip { min-height: 32px; cursor: grab; }
-.side .hint { color: var(--muted); font-weight: 500; }
-.side-person .hint { text-align: right; }
-/* A narrow window has no room at the side. The panel goes below the board. */
-@media (max-width: 1099px) {
-  .board-cols { flex-direction: column; align-items: stretch; }
-  .grid-scroll { flex: none; }
-  .side { flex: none; position: static; max-height: none; }
-  .side-list { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
-}
 /* A short message at the bottom of the screen. */
 .toast { position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); background: var(--ink); color: #fff; border-radius: 10px; padding: 6px 6px 6px 16px; display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 15px; box-shadow: 0 6px 24px rgba(26, 28, 30, 0.3); }
 .toast.error { background: var(--danger); }
@@ -184,6 +180,9 @@ textarea.input { height: 120px; padding: 12px; }
 .pill input:checked + span, .pill-link.active { border-color: var(--blue); background: var(--blue); color: #fff; font-weight: 700; }
 .pill input:focus-visible + span { outline: 2px solid var(--ink); }
 .cols-2 .pill span { width: 100%; }
+/* The site form shows the text field for a new type of work only while "Other" is the choice. */
+.other-work { display: none; margin-top: 10px; }
+.work-field:has(input[value="__other"]:checked) .other-work { display: flex; }
 .panel { background: var(--ground); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .list-row { min-height: 56px; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line-soft); padding: 6px 0; }
 .list-row .grow { flex-grow: 1; min-width: 0; }
@@ -281,9 +280,8 @@ textarea.input { height: 120px; padding: 12px; }
 .week-row .day { width: 44px; text-align: center; font-weight: 700; flex-shrink: 0; }
 .week-row .grow { flex-grow: 1; min-width: 0; }
 .week-row .name { font-weight: 700; }
-.name-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-/* A button for a name that 2 people have has a second line. */
-.name-list .btn { height: auto; min-height: 44px; padding: 6px 16px; flex-direction: column; white-space: normal; text-align: center; }
+/* The PIN field on the crew link has large digits. */
+.input.pin { height: 64px; font-size: 28px; font-weight: 700; letter-spacing: 0.3em; text-align: center; }
 
 .day-switch { padding: 16px; display: flex; justify-content: space-between; align-items: center; }
 .day-switch h1 { font-size: 22px; }
@@ -375,6 +373,9 @@ textarea.input { height: 120px; padding: 12px; }
 .plan-grid { min-width: calc(74px + var(--days) * 54px); display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
 /* The name column is 70px and the gap is 4px. `NAME_WIDTH` in planner-grid.tsx is the sum. */
 .plan-row { display: grid; grid-template-columns: 70px repeat(var(--days), minmax(0, 1fr)); gap: 4px; min-height: 36px; align-items: stretch; }
+/* While the user drags a bar, this box shows where the drop goes. The numbers are the same as the columns of the row. */
+.plan-row { position: relative; }
+.plan-drop { position: absolute; top: 0; bottom: 0; left: calc(74px + var(--at) * (100% - 70px) / var(--days)); width: calc(var(--span) * (100% - 70px) / var(--days) - 4px); z-index: 2; pointer-events: none; border: 3px dashed var(--blue); border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--blue); font-weight: 700; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; }
 .plan-row.head { min-height: 0; color: var(--muted); text-align: center; padding-bottom: 4px; }
 /* The name fills the height of the row, so its white background hides the bars that scroll below it. */
 .plan-row .who { font-size: 14px; align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

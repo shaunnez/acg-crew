@@ -23,6 +23,7 @@ A roster board for a concrete grinding company with about 15 people. Next.js 16 
 ## Rules of the code
 
 - **Access:** each exported function in `app/actions.ts` gets the data from `officeStore()`. Add each new action to `CALLS` in `lib/actions.test.ts`. That test fails if an action is missing.
+- **Crew link:** `app/c/[token]/pin.ts` has the one action of the crew link. It only reads: it gives the person of a PIN. Do not send a PIN or a mobile number to the crew page.
 - **Database:** only `lib/store.ts` and `lib/db.ts` use `node:sqlite`. There are no migrations. A change to `SCHEMA_VERSION` makes the app refuse an old file, so do not change the tables without a plan for the live data.
 - **Dates:** a date is a `YYYY-MM-DD` string in Auckland time. Use the helpers in `lib/roster.ts`. Do not use `new Date()` to get a calendar date.
 - **Board drop rule:** `placeProblems` in `lib/roster.ts` decides if a person can go on a site and day. The board refuses a drop that has a problem. The server actions stay permissive.

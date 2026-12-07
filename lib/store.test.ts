@@ -52,6 +52,13 @@ describe("PIN", () => {
     s.updatePerson(p1, { name: "Mike", mobile: "" });
     expect(s.people()[0].pin).toBe("0042");
   });
+  it("finds the person of a PIN, and finds no removed person", () => {
+    s.updatePerson(p1, { name: "Mike", mobile: "", pin: "0042" });
+    expect(s.personOfPin("0042")).toBe(p1);
+    expect(s.personOfPin("9999")).toBe(s.people().find((p) => p.pin === "9999")?.id ?? 0);
+    s.archivePerson(p1);
+    expect(s.personOfPin("0042")).toBe(0);
+  });
   it("keeps the PIN of a removed person in use, and gives no PIN to the boards", () => {
     s.updatePerson(p1, { name: "Mike", mobile: "", pin: "0042" });
     s.archivePerson(p1);

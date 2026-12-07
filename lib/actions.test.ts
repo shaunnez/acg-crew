@@ -14,6 +14,7 @@ vi.mock("@/app/week-picture", () => ({ weekPicture: () => new Response(new Uint8
 
 process.env.ROSTER_DB = ":memory:";
 const actions = await import("@/app/actions");
+const { personOfPin } = await import("@/app/c/[token]/pin");
 const { getDb } = await import("./db");
 const { store } = await import("./store");
 
@@ -49,6 +50,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   makeNewLinks: () => actions.makeNewLinks(),
   saveCrewWords: () => actions.saveCrewWords(form({ words: "acg-crew" })),
   saveWorkDays: () => actions.saveWorkDays(form({ day: "0" })),
+  saveWorkTypes: () => actions.saveWorkTypes(form({ types: "Coating" })),
 };
 /** All data that an action can change, as one text. */
 const dump = () =>
@@ -72,6 +74,18 @@ describe("actions with no office cookie", () => {
   });
 });
 
+describe("the PIN on the crew link", () => {
+  it("gives the person of a PIN only with the crew link", async () => {
+    const { id, pin } = store().people()[0];
+    const { crew } = store().tokens();
+    expect(await personOfPin(crew, pin)).toBe(id);
+    expect(await personOfPin("wrong-link", pin)).toBe(0);
+    expect(await personOfPin(crew, "12")).toBe(0);
+    expect(await personOfPin(crew, undefined)).toBe(0);
+    expect(await personOfPin(crew, store().people().some((p) => p.pin === "0000") ? "x" : "0000")).toBe(0);
+  });
+});
+
 describe("actions with the office cookie", () => {
   it("keeps the name of this device when it makes new links", async () => {
     jar.set("acg_office", store().addDevice("Sam · Mac · Chrome"));
@@ -87,6 +101,18 @@ describe("actions with the office cookie", () => {
     expect(store().tokens().crew).toBe(old);
     await expect(actions.saveCrewWords(form({ words: " ACG-Crew " }))).rejects.toThrow("REDIRECT /access?done=words");
     expect(store().tokens().crew).toBe("acg-crew");
+  });
+  it("saves the types of work, and adds the type that a site form has as \"Other\"", async () => {
+    jar.set("acg_office", store().tokens().office);
+    await expect(actions.saveWorkTypes(form({ types: " Grinding \n\ngrinding\nSealing" }))).rejects.toThrow("REDIRECT /settings?saved=types");
+    expect(store().workTypes()).toEqual(["Grinding", "Sealing"]);
+    await expect(actions.saveSite(undefined, form({ name: "Other work site", work: "__other", otherWork: " Epoxy  coating " }))).rejects.toThrow("REDIRECT /");
+    expect(store().workTypes()).toEqual(["Grinding", "Sealing", "Epoxy coating"]);
+    expect(store().sites().find((s) => s.name === "Other work site")).toMatchObject({ work: "Epoxy coating" });
+    // "Other" with no text gives a site with no type.
+    await expect(actions.saveSite(undefined, form({ name: "No type site", work: "__other", bring: "Knee pads", contact: "Ask for Pat" }))).rejects.toThrow("REDIRECT /");
+    expect(store().sites().find((s) => s.name === "No type site")).toMatchObject({ work: "", bring: "Knee pads", contact: "Ask for Pat" });
+    expect(store().workTypes()).toHaveLength(3);
   });
   it("saves the work days, and refuses a form with no day", async () => {
     jar.set("acg_office", store().tokens().office);

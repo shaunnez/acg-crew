@@ -1,5 +1,5 @@
 import { Link } from "../link";
-import { isIsoDate, longLabel, nextWorkDay, todayIso, WORK_TYPES } from "@/lib/roster";
+import { isIsoDate, longLabel, nextWorkDay, todayIso } from "@/lib/roster";
 import { store, type SiteInput } from "@/lib/store";
 import { restoreSite } from "../actions";
 import { OfficeShell } from "../office-shell";
@@ -13,11 +13,12 @@ function Sites({ editId, week }: { editId: number; week: string }) {
   const sites = s.sites();
   const archived = s.archivedSites();
   const editing = sites.find((s) => s.id === editId);
-  const fresh: SiteInput = { name: "", address: "", work: WORK_TYPES[0], firstDay: nextWorkDay(todayIso(), s.workDays()), days: 5, startTime: "7:00 am", shift: "day", note: "" };
+  const types = s.workTypes();
+  const fresh: SiteInput = { name: "", address: "", work: types[0] ?? "", firstDay: nextWorkDay(todayIso(), s.workDays()), days: 5, startTime: "7:00 am", shift: "day", note: "", bring: "", contact: "" };
   return (
     <main className="page">
       <div className="split">
-        <SiteForm key={editing?.id ?? "new"} site={editing ?? fresh} editId={editing?.id ?? 0} week={week} />
+        <SiteForm key={editing?.id ?? "new"} site={editing ?? fresh} types={types} editId={editing?.id ?? 0} week={week} />
         <section className="card split-list">
           <h2>Sites</h2>
           {sites.length === 0 ? <div className="muted">No sites yet. Add the first site with the form.</div> : (

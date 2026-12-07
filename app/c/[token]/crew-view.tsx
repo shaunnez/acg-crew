@@ -1,11 +1,13 @@
 "use client";
 
 import { Link } from "../../link";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { addDays, changesSince, dayLabel, dayName, isOnLeave, longLabel, mapLink, namesById, SITE_COLORS, type Assignment } from "@/lib/roster";
 import type { CrewWeek } from "@/lib/store";
+import { SubmitButton } from "../../submit-button";
+import { personOfPin } from "./pin";
 
-// The phone remembers the picked name and "Got it". The server gets nothing from this page.
+// The phone remembers the person and "Got it". The server gets only the PIN, one time.
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -25,8 +27,8 @@ const startOf = (site: { startTime: string; shift: "day" | "night" }) => (site.s
 type Tab = "all" | "mine";
 type Props = {
   week: CrewWeek; days: string[]; today: string;
-  /** The address of the crew link, with no week, tab or day. */
-  path: string;
+  /** The end of the crew link. */
+  token: string;
   /** The current week and the last week that the crew can look at. */
   firstWeek: string; lastWeek: string;
   tab: Tab;
@@ -34,9 +36,13 @@ type Props = {
   day?: string;
 };
 
-export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, day: askedDay }: Props) {
+export function CrewView({ week, days, today, token, firstWeek, lastWeek, tab, day: askedDay }: Props) {
+  const path = `/c/${token}`;
   const day = askedDay ?? (days.includes(today) ? today : days[0]);
-  const [me, setMe] = useStored("acg_name");
+  // The id of the person. The phone gets it after the person types the correct PIN.
+  const [me, setMe] = useStored("acg_me");
+  /** True after a PIN that no person has. */
+  const [wrongPin, setWrongPin] = useState(false);
   const [got, setGot] = useStored("acg_got_it");
 
   const nameOf = namesById(week.people);
@@ -46,7 +52,7 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
 
   /** The address for a week, a tab and a day. It leaves out the current week and the first tab, so the plain link always shows the current week. */
   const link = (toWeek: string, toTab: Tab, toDay?: string) => {
-    const query = [toWeek !== firstWeek && `week=${toWeek}`, toTab === "mine" && "tab=mine", toDay && `day=${toDay}`].filter(Boolean).join("&");
+    const query = [toWeek !== firstWeek && `week=${toWeek}`, toTab === "all" && "tab=all", toDay && `day=${toDay}`].filter(Boolean).join("&");
     return query ? `${path}?${query}` : path;
   };
 
@@ -106,30 +112,28 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
   }
 
   function myWeek() {
-    // The server does not know the picked name. The page shows nothing here until it has read the memory of the phone.
+    // The server does not know the person. The page shows nothing here until it has read the memory of the phone.
     if (me === null) return null;
     const person = week.people.find((p) => String(p.id) === me);
     if (!person) {
-      // Two people can have the same name. Then each button also shows the first shift of the week, so a person can find the correct button.
-      const firstShift = (personId: number) => {
-        const first = week.assignments.find((a) => a.personId === personId);
-        const site = first && siteOf.get(first.siteId);
-        return first && site ? `${dayName(first.date)} at ${site.name}` : "No shift this week";
-      };
       return (
         <>
-          <div className="hello"><h1>Pick your name</h1></div>
-          <div className="mine">
-            <div className="muted">{week.people.length > 0 ? "Your phone remembers the name." : "There are no names yet. Ask the office to add the team."}</div>
-            <div className="name-list">
-              {week.people.map((p) => (
-                <button key={p.id} className="btn" onClick={() => setMe(String(p.id))}>
-                  {p.name}
-                  {week.people.some((other) => other.id !== p.id && other.name === p.name) && <span className="muted small">{firstShift(p.id)}</span>}
-                </button>
-              ))}
-            </div>
-          </div>
+          <div className="hello"><h1>Type your PIN</h1></div>
+          <form
+            className="mine"
+            action={async (form) => {
+              const id = await personOfPin(token, String(form.get("pin") ?? ""));
+              setWrongPin(id === 0);
+              if (id) setMe(String(id));
+            }}
+          >
+            <div className="muted">The office gave you a PIN of 4 digits. Type it one time. Then your phone remembers you.</div>
+            <label htmlFor="pin" className="sr-only">Your PIN</label>
+            <input id="pin" name="pin" className="input pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" required />
+            {wrongPin && <div className="form-error" role="alert">No person has that PIN. Ask the office for your PIN.</div>}
+            <SubmitButton className="btn primary big">Show my week</SubmitButton>
+            <div className="muted small">To see all people and all sites, press &quot;All sites&quot; below.</div>
+          </form>
         </>
       );
     }
@@ -148,7 +152,7 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
       <>
         <div className="hello">
           <h1>Hi {person.name}</h1>
-          <button onClick={() => setMe("")}>Not {person.name}? Pick your name</button>
+          <button onClick={() => setMe("")}>Not {person.name}? Type your PIN</button>
         </div>
         {weekSwitch("btn")}
         <div className="mine">
@@ -208,8 +212,8 @@ export function CrewView({ week, days, today, path, firstWeek, lastWeek, tab, da
     <main className="phone">
       {tab === "all" ? allSites() : myWeek()}
       <nav className="bottom-nav">
-        <Link href={link(week.weekStart, "all", askedDay)} className={tab === "all" ? "active" : undefined} aria-current={tab === "all" ? "page" : undefined}>All sites</Link>
         <Link href={link(week.weekStart, "mine", askedDay)} className={tab === "mine" ? "active" : undefined} aria-current={tab === "mine" ? "page" : undefined}>My week</Link>
+        <Link href={link(week.weekStart, "all", askedDay)} className={tab === "all" ? "active" : undefined} aria-current={tab === "all" ? "page" : undefined}>All sites</Link>
       </nav>
     </main>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS } from "./roster";
+import { addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS, contrast, personColor } from "./roster";
 
 /** Monday to Saturday. */
 const SIX = DEFAULT_WORK_DAYS;
@@ -182,5 +182,22 @@ describe("automatic messages", () => {
       "*Change for Wed 9 Dec:*\nYou are now on *Marina apartments*, not Dock St.\nStart: *7:30 am*\nWith: Aroha\nReply *1* to confirm.",
     );
     expect(changeMessage("2026-12-09", [], ["Dock St warehouse"])).toContain("You are not on a site now.");
+  });
+});
+
+describe("the colour of a person", () => {
+  const ids = Array.from({ length: 200 }, (_, i) => i + 1);
+  it("gives text that is easy to read on each colour", () => {
+    for (const id of ids) {
+      const { bg, ink } = personColor(id);
+      expect(contrast(bg, ink), `person ${id}: ${ink} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("gives a different colour to each of 40 people, and the same colour to one person each time", () => {
+    expect(new Set(ids.slice(0, 40).map((id) => personColor(id).bg)).size).toBe(40);
+    expect(personColor(7)).toEqual(personColor(7));
+  });
+  it("knows the contrast of black and white", () => {
+    expect(contrast("#000000", "#ffffff")).toBeCloseTo(21);
   });
 });

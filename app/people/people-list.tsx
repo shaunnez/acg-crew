@@ -83,7 +83,7 @@ export function PeopleList({ people, removed, today }: { people: Person[]; remov
       <section className="card split-form">
         <div>
           <h1>Add a person</h1>
-          <div className="sub">A name and a mobile number. The person gets a PIN of 4 digits. You can change the PIN with &quot;Edit&quot;.</div>
+          <div className="sub">A name and a mobile number. The person gets a PIN of 4 digits, to type on the crew link. You can change the PIN with &quot;Edit&quot;.</div>
         </div>
         <form action={add} className="stack">
           <div className="cols-2">

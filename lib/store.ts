@@ -150,6 +150,18 @@ export function makeStore(db: DatabaseSync) {
       run("UPDATE settings SET value = ? WHERE key = 'work_days'", clean.join(""));
     },
 
+    // ----- types of work -----
+    /** The types of work that the site form shows as buttons, in the order of the office. */
+    workTypes: (): string[] => setting("work_types").split("\n").filter(Boolean),
+    /** Saves the list of types. It drops empty text and a type that is in the list 2 times. A site keeps its type if the type leaves the list. */
+    setWorkTypes(types: string[]) {
+      const clean: string[] = [];
+      for (const type of types.map((t) => t.replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean)) {
+        if (!clean.some((c) => c.toLowerCase() === type.toLowerCase())) clean.push(type);
+      }
+      run("UPDATE settings SET value = ? WHERE key = 'work_types'", clean.slice(0, 30).join("\n"));
+    },
+
     // ----- sites -----
     sites: () => all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 0 ORDER BY id`),
     addSite(input: SiteInput): number {
@@ -173,6 +185,8 @@ export function makeStore(db: DatabaseSync) {
     restoreSite: (id: number) => void run("UPDATE sites SET archived = 0 WHERE id = ?", id),
 
     // ----- people -----
+    /** The id of the person who has this PIN, or 0. A removed person gives 0. */
+    personOfPin: (pin: string): number => all<{ id: number }>("SELECT id FROM people WHERE pin = ? AND archived = 0", pin)[0]?.id ?? 0,
     people: () => all<Person>("SELECT id, name, mobile, pin, leave_from AS leaveFrom, leave_until AS leaveUntil FROM people WHERE archived = 0 ORDER BY id"),
     /** The people with no mobile numbers and no PINs. The boards and the crew link use this. */
     who: (): Who[] => store.people().map(({ id, name, leaveFrom, leaveUntil }) => ({ id, name, leaveFrom, leaveUntil })),

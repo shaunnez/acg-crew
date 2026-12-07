@@ -19,6 +19,10 @@ const LABEL = { clash: "2 sites", leave: "Leave", free: "Free" };
 export function PlannerGrid({ days, people, sites, assignments }: Props) {
   /** The bar that is selected: the person and the first day of the bar. */
   const [picked, setPicked] = useState<{ personId: number; start: number } | null>(null);
+  /** The bar that the user drags now: the full bar ("move") or the end of the bar ("end"). */
+  const [dragging, setDragging] = useState<{ kind: "move" | "end"; personId: number; start: number } | null>(null);
+  /** The row and the day that the drag is above. */
+  const [over, setOver] = useState<{ personId: number; day: number } | null>(null);
   const [busy, startTransition] = useTransition();
 
   const siteOf = new Map(sites.map((s) => [s.id, s]));
@@ -32,18 +36,31 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
     if (end > last) startTransition(() => setPersonDays(personId, bar.siteId, days.slice(last + 1, end + 1)));
     else if (end >= bar.start && end < last) startTransition(() => setPersonDays(personId, 0, days.slice(end + 1, last + 1)));
   }
+  /** The day under the pointer: the row has the name column, then one column for each day. The number is below 0 above the name column. */
+  function dayAt(e: React.DragEvent<HTMLDivElement>): number {
+    const box = e.currentTarget.getBoundingClientRect();
+    return Math.min(days.length - 1, Math.floor(((e.clientX - box.left - NAME_WIDTH) / (box.width - NAME_WIDTH)) * days.length));
+  }
+  const endDrag = () => { setDragging(null); setOver(null); };
   function drop(e: React.DragEvent<HTMLDivElement>, personId: number) {
     e.preventDefault();
+    const end = dayAt(e);
+    endDrag();
     const [kind, from, start] = e.dataTransfer.getData("text/plain").split("|");
     const bar = jobBar(Number(from), Number(start));
     if (!bar) return;
     if (kind === "move" && Number(from) !== personId) startTransition(() => swapDays(Number(from), personId, daysOf(bar)));
-    if (kind === "end" && Number(from) === personId) {
-      // The day under the pointer: the row has the name column, then one column for each day.
-      const box = e.currentTarget.getBoundingClientRect();
-      const end = Math.floor(((e.clientX - box.left - NAME_WIDTH) / (box.width - NAME_WIDTH)) * days.length);
-      resize(personId, bar, Math.min(days.length - 1, end));
+    if (kind === "end" && Number(from) === personId) resize(personId, bar, end);
+  }
+  /** What a drop on this row does now: the first day, the number of days and a label. It gives null if a drop changes nothing. */
+  function preview(personId: number): { start: number; span: number; text: string } | null {
+    const bar = dragging && jobBar(dragging.personId, dragging.start);
+    if (!dragging || !bar || over?.personId !== personId) return null;
+    if (dragging.kind === "move") {
+      return personId === dragging.personId ? null : { start: bar.start, span: bar.span, text: `Swap with ${people.find((p) => p.id === dragging.personId)?.name}` };
     }
+    const changes = personId === dragging.personId && over.day >= bar.start && over.day !== bar.start + bar.span - 1;
+    return changes ? { start: bar.start, span: over.day - bar.start + 1, text: `To ${dayLabel(days[over.day])}` } : null;
   }
 
   const pickedBar = picked && jobBar(picked.personId, picked.start);
@@ -60,9 +77,19 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
             <div />
             {days.map((d) => <div key={d}>{dayLabel(d)}</div>)}
           </div>
-          {rows.map(({ p, bars }) => (
+          {rows.map(({ p, bars }) => {
+            const dropBox = preview(p.id);
+            return (
             // A row must cancel both events to accept a drop.
-            <div key={p.id} className="plan-row" onDragEnter={(e) => e.preventDefault()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e, p.id)}>
+            <div
+              key={p.id}
+              className="plan-row"
+              onDragEnter={(e) => e.preventDefault()}
+              onDragOver={(e) => { e.preventDefault(); const day = dayAt(e); setOver((now) => (now?.personId === p.id && now.day === day ? now : { personId: p.id, day })); }}
+              // The drag can go to a bar in this row. Then it is not out of the row.
+              onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((now) => (now?.personId === p.id ? null : now)); }}
+              onDrop={(e) => drop(e, p.id)}
+            >
               <div className="who">{p.name}</div>
               {bars.map((bar) => {
                 const span = { gridColumn: `span ${bar.span}` };
@@ -81,7 +108,8 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
                     className={`plan-bar${bar.onLeave ? " on-leave" : ""}${on ? " on" : ""}`}
                     style={{ ...span, background: site && !bar.onLeave ? SITE_COLORS[site.color].tint : undefined }}
                     draggable
-                    onDragStart={(e) => e.dataTransfer.setData("text/plain", `move|${p.id}|${bar.start}`)}
+                    onDragStart={(e) => { e.dataTransfer.setData("text/plain", `move|${p.id}|${bar.start}`); setDragging({ kind: "move", personId: p.id, start: bar.start }); }}
+                    onDragEnd={endDrag}
                     onClick={pick}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}
                   >
@@ -90,13 +118,16 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
                       className="grip"
                       draggable
                       // The bar is also a drag source. Without this, the bar replaces the data of the end.
-                      onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", `end|${p.id}|${bar.start}`); }}
+                      onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", `end|${p.id}|${bar.start}`); setDragging({ kind: "end", personId: p.id, start: bar.start }); }}
                     />
                   </div>
                 );
               })}
+              {/* The box shows where the drop goes, before the user lets go. */}
+              {dropBox && <div className="plan-drop" style={{ "--at": dropBox.start, "--span": dropBox.span } as React.CSSProperties}>{dropBox.text}</div>}
             </div>
-          ))}
+            );
+          })}
           {rows.length === 0 && <div className="muted">No people yet. Add people on the &quot;People&quot; page.</div>}
         </div>
       </div>
@@ -115,7 +146,7 @@ export function PlannerGrid({ days, people, sites, assignments }: Props) {
         </div>
       ) : (
         <div className="muted small">
-          Drag the end of a bar to make a job longer. Drag a bar to another person to swap. Or click a bar to change it. Sample names and sites.
+          Drag the end of a bar to make a job longer. Drag a bar to another person to swap. A box shows where the drop goes. Or click a bar to change it.
         </div>
       )}
     </>
