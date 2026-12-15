@@ -173,7 +173,14 @@ export function makeStore(db: DatabaseSync) {
     holidays: (days: string[]): Holiday[] => holidaysOn(days, store.holidaysWorked()),
 
     // ----- sites -----
-    sites: () => all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 0 ORDER BY id`),
+    /** The sites in the order that the office chose on the board. A site that is not in that order goes last. */
+    sites(): Site[] {
+      const order = setting("site_order").split(",").map(Number);
+      const place = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
+      return all<Site>(`SELECT ${SITE_COLUMNS} FROM sites WHERE archived = 0 ORDER BY id`).sort((a, b) => place(a.id) - place(b.id));
+    },
+    /** Saves the order of the sites, as a list of site ids. */
+    setSiteOrder: (ids: number[]) => void run("UPDATE settings SET value = ? WHERE key = 'site_order'", ids.join(",")),
     addSite(input: SiteInput): number {
       const count = all<{ n: number }>("SELECT COUNT(*) AS n FROM sites")[0].n;
       const id = Number(run("INSERT INTO sites (name, color) VALUES (?, ?)", requireName(input.name, "site"), count % SITE_COLORS.length).lastInsertRowid);

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { clashText, dayLabel, dayName, findClashes, isOnLeave, longLabel, namesById, personColor, placeProblems, SITE_COLORS, type Assignment, type Holiday, type PlaceProblem, type Who } from "@/lib/roster";
 import type { Site } from "@/lib/store";
-import { addPersonDays, movePerson, takeOff } from "./actions";
+import { addPersonDays, movePerson, orderSites, takeOff } from "./actions";
 import { Toast, type ToastData } from "./toast";
 
 export type BoardData = {
@@ -36,6 +36,8 @@ export function Board({ days, sites, people, assignments, holidays, active, note
   const [picked, setPicked] = useState(0);
   /** The person that the user drags now. */
   const [dragging, setDragging] = useState<Move | null>(null);
+  /** The id of the site that the user drags up or down now. 0 if no site is dragged. */
+  const [movingSite, setMovingSite] = useState(0);
   /** The person that the user asks to take off a site and day. The confirm window shows while this is set. */
   const [asking, setAsking] = useState<{ personId: number; site: Site; date: string } | null>(null);
   /** The cell that a drag is above, as "site|date", or "". */
@@ -131,7 +133,18 @@ export function Board({ days, sites, people, assignments, holidays, active, note
   /** The person that the user moves now, with a drag or with a click. */
   const moving = dragging ?? (pickedName ? { personId: picked } : null);
   // A cell must cancel "dragenter" and "dragover" to accept a drop. With only "dragover", a fast drop is lost.
-  const dragOver = (e: React.DragEvent, cell: string) => { e.preventDefault(); setOver(cell); };
+  // A site can go only on a different site name, not on a day.
+  const dragOver = (e: React.DragEvent, cell: string) => { if (!movingSite) { e.preventDefault(); setOver(cell); } };
+  /** A site name takes a person, or a site from a different row. */
+  const headOver = (e: React.DragEvent, siteId: number, head: string) => {
+    if (movingSite && movingSite !== siteId) { e.preventDefault(); setOver(head); } else dragOver(e, head);
+  };
+  /** A drop of a site on a different site name: the dragged site takes that place. The sites between move up or down by one. */
+  function reorder(siteId: number, target: Site) {
+    const ids = sites.map((s) => s.id).filter((id) => id !== siteId);
+    ids.splice(sites.indexOf(target), 0, siteId);
+    act(() => orderSites(ids), `${sites.find((s) => s.id === siteId)?.name} is now row ${ids.indexOf(siteId) + 1}.`);
+  }
 
   /** The work days of this week that a person has no site and no leave. */
   function freeText(p: Who): string {
@@ -194,7 +207,7 @@ export function Board({ days, sites, people, assignments, holidays, active, note
         <div className="grid-scroll">
           <div className="grid" style={{ "--days": days.length } as React.CSSProperties}>
             <div className="grid-row grid-head">
-              <div className="corner">Site</div>
+              <div className="corner"><span>Site<span className="corner-hint">To change the order, drag a site up or down.</span></span></div>
               {days.map((date) => (
                 <div key={date} className={`day-head${holidayOn(date) ? " holiday" : ""}`}>{dayLabel(date)}{holidayOn(date) && <span className="holiday-name">{holidayOn(date)!.name}</span>}</div>
               ))}
@@ -205,18 +218,26 @@ export function Board({ days, sites, people, assignments, holidays, active, note
               const week = moving ? weekPlan(moving.personId, site.id) : null;
               return (
               <div key={site.id} className="grid-row sites">
+                {/* A drag of the site box moves the site up or down. A drag of a person to it puts the person on the days of the site. */}
                 <div
-                  className={`site-head${live ? " live" : ""}${week ? (week.dates.length > 0 ? " good" : " bad") : ""}${over === head ? " over" : ""}`}
+                  className={`site-head${live ? " live" : ""}${week ? (week.dates.length > 0 ? " good" : " bad") : ""}${movingSite && movingSite !== site.id ? " good" : ""}${over === head ? " over" : ""}`}
                   style={{ "--site": SITE_COLORS[site.color].dot } as React.CSSProperties}
-                  onDragEnter={(e) => dragOver(e, head)}
-                  onDragOver={(e) => dragOver(e, head)}
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData("text/plain", site.name); setMovingSite(site.id); }}
+                  onDragEnd={() => { setMovingSite(0); setOver(""); }}
+                  onDragEnter={(e) => headOver(e, site.id, head)}
+                  onDragOver={(e) => headOver(e, site.id, head)}
                   onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((now) => (now === head ? "" : now)); }}
-                  onDrop={(e) => { e.preventDefault(); setOver(""); setDragging(null); if (dragging) run(weekPlan(dragging.personId, site.id), dragging.personId, site); }}
+                  onDrop={(e) => {
+                    e.preventDefault(); setOver(""); setDragging(null); setMovingSite(0);
+                    if (movingSite) reorder(movingSite, site);
+                    else if (dragging) run(weekPlan(dragging.personId, site.id), dragging.personId, site);
+                  }}
                 >
                   <div className="name">
                     <span className="dot" style={{ background: SITE_COLORS[site.color].dot }} />
-                    {/* The name opens the site, to change it or archive it. */}
-                    <Link href={`/sites?edit=${site.id}&week=${days[0]}`}>{site.name}</Link>
+                    {/* The name opens the site, to change it or archive it. A drag of the name moves the site, not the link. */}
+                    <Link href={`/sites?edit=${site.id}&week=${days[0]}`} draggable={false}>{site.name}</Link>
                   </div>
                   <div className="job">{[site.work, site.startTime, site.shift === "night" && "Night shift"].filter(Boolean).join(" · ")}</div>
                   {live && <div className="live-tag">Needs a crew this week</div>}

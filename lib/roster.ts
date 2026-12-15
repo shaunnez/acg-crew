@@ -77,8 +77,8 @@ export function mondayOf(iso: string): string {
  * Each number is a day of `Date.getUTCDay`: 0 is Sunday and 6 is Saturday.
  */
 export type WorkDays = number[];
-/** Monday to Saturday. A new database starts with these days. */
-export const DEFAULT_WORK_DAYS: WorkDays = [1, 2, 3, 4, 5, 6];
+/** Monday to Friday. A new database starts with these days. */
+export const DEFAULT_WORK_DAYS: WorkDays = [1, 2, 3, 4, 5];
 /** The 7 days in the order of a week, with the names: Monday first, Sunday last. */
 export const WEEK = [1, 2, 3, 4, 5, 6, 0].map((day) => ({ day, name: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day] }));
 

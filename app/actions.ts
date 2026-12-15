@@ -158,6 +158,13 @@ export async function archiveSite(form: FormData) {
   rosterChanged(s);
   redirect(boardOf(form), "replace");
 }
+/** The desktop board: saves the order of the sites after the user drags a site up or down. */
+export async function orderSites(ids: number[]) {
+  const s = await officeStore();
+  if (!Array.isArray(ids) || ids.length > 500) throw new Error("That order is not valid. Reload the page.");
+  s.setSiteOrder(ids.map(id));
+  refresh();
+}
 /** Puts an archived site back on the weeks. The page stays open. */
 export async function restoreSite(form: FormData) {
   const s = await officeStore();

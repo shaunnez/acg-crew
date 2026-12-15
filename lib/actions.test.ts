@@ -38,6 +38,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<unknown>> = {
   saveSite: () => actions.saveSite(undefined, form({ name: "New site" })),
   archiveSite: () => actions.archiveSite(form({ id: "1" })),
   restoreSite: () => actions.restoreSite(form({ id: "1" })),
+  orderSites: () => actions.orderSites([2, 1]),
   addPerson: () => actions.addPerson(form({ name: "New person" })),
   addPeopleList: () => actions.addPeopleList(form({ names: "A\nB" })),
   savePerson: () => actions.savePerson(form({ id: "1", name: "Changed", mobile: "", leaveUntil: "" })),

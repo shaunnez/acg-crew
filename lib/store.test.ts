@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb } from "./db";
 import { addDays } from "./roster";
@@ -119,6 +122,14 @@ describe("sites", () => {
     expect(s.archivedSites()).toEqual([]);
     expect(s.sites().map((x) => x.id)).toEqual([siteA, siteB]);
     expect(on(siteA, MON)).toEqual([p1]);
+  });
+  it("keeps the order that the office chose, and puts a new site last", () => {
+    const siteC = s.addSite({ name: "Site C" });
+    s.setSiteOrder([siteC, siteA, siteB]);
+    expect(s.sites().map((x) => x.id)).toEqual([siteC, siteA, siteB]);
+    expect(s.crewWeek(MON).sites.map((x) => x.id)).toEqual([siteC, siteA, siteB]);
+    const siteD = s.addSite({ name: "Site D" });
+    expect(s.sites().map((x) => x.id)).toEqual([siteC, siteA, siteB, siteD]);
   });
 });
 
@@ -319,7 +330,7 @@ describe("planner", () => {
   });
   it("reads 2 weeks of assignments", () => {
     s.assign(siteA, p1, MON);
-    s.assign(siteA, p1, "2026-12-19");
+    s.assign(siteA, p1, "2026-12-18");
     expect(s.assignments(MON).length).toBe(1);
     expect(s.assignments(MON, 2).length).toBe(2);
   });
@@ -436,9 +447,21 @@ describe("work days", () => {
   const SAT = "2026-12-12";
   const SUN = "2026-12-13";
 
-  it("starts with Monday to Saturday", () => {
-    expect(s.workDays()).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(s.crewWeek(MON).days).toHaveLength(6);
+  it("starts with Monday to Friday", () => {
+    expect(s.workDays()).toEqual([1, 2, 3, 4, 5]);
+    expect(s.crewWeek(MON).days).toHaveLength(5);
+  });
+  it("takes Saturday off a database from before one time, and then keeps the choice of the office", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "roster-")), "roster.db");
+    const old = openDb(path, { seed: false });
+    // A database from before had Monday to Saturday and no record of the change.
+    old.exec("UPDATE settings SET value = '123456' WHERE key = 'work_days'; DELETE FROM settings WHERE key = 'weekends_off';");
+    old.close();
+    const first = openDb(path, { seed: false });
+    expect(makeStore(first).workDays()).toEqual([1, 2, 3, 4, 5]);
+    makeStore(first).setWorkDays([1, 2, 3, 4, 5, 6]);
+    first.close();
+    expect(makeStore(openDb(path, { seed: false })).workDays()).toEqual([1, 2, 3, 4, 5, 6]);
   });
   it("shows Sunday in the week when Sunday is a work day", () => {
     s.assign(siteA, p1, SUN);

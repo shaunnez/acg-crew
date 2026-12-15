@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { activeDays, holidaysOn, nzHolidays, addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, DEFAULT_WORK_DAYS, contrast, personColor, waLink, waNumber } from "./roster";
+import { activeDays, holidaysOn, nzHolidays, addDays, currentWeek, hourOf, todayIso, changesSince, clashText, findClashes, findLeaveClashes,isIsoDate, mondayOf, nextWorkDay, placeProblems, previousWorkDay, weekDays, changeMessage, jobMessage, personBars, shortName, workDays, contrast, personColor, waLink, waNumber } from "./roster";
 
 /** Monday to Saturday. */
-const SIX = DEFAULT_WORK_DAYS;
+const SIX = [1, 2, 3, 4, 5, 6];
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const MON_TO_FRI = [1, 2, 3, 4, 5];
 

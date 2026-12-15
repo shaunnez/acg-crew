@@ -97,6 +97,10 @@ export function openDb(path: string, options: { seed: boolean }): DatabaseSync {
   setDefault.run("work_types", WORK_TYPES.join("\n"));
   // The public holidays that the office chose to work, as dates with "," between them.
   setDefault.run("holidays_worked", "");
+  // The order of the sites on the board, as site ids with "," between them. "" gives the order in which the sites were added.
+  setDefault.run("site_order", "");
+  // One time: the owner asked for Saturday and Sunday to be days off (December 2026). After that, the page "Settings" decides.
+  if (setDefault.run("weekends_off", "done").changes === 1) db.prepare("UPDATE settings SET value = ? WHERE key = 'work_days'").run(DEFAULT_WORK_DAYS.join(""));
   const empty = (db.prepare("SELECT COUNT(*) AS n FROM people").get() as { n: number }).n === 0;
   if (options.seed && empty) seed(db);
   return db;

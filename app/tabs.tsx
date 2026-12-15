@@ -14,7 +14,10 @@ const TABS = [
 ] as const;
 export type Tab = (typeof TABS)[number]["key"];
 
-/** The tabs of the office pages. On a phone they are one row that scrolls to the side. So the tab of this page moves into view. */
+/**
+ * The tabs of the office pages. On a phone they are one row that scrolls to the side. So the tab of this page moves into view.
+ * Only the row moves. "scrollIntoView" also moved the page to the top after each change on the board.
+ */
 export function Tabs({ active }: { active?: Tab }) {
   return (
     <nav className="tabs" aria-label="Pages">
@@ -24,7 +27,10 @@ export function Tabs({ active }: { active?: Tab }) {
           href={tab.href}
           className={tab.key === active ? "active" : undefined}
           aria-current={tab.key === active ? "page" : undefined}
-          ref={tab.key === active ? (link) => { link?.scrollIntoView({ block: "nearest", inline: "center" }); } : undefined}
+          ref={tab.key === active ? (link) => {
+            const row = link?.parentElement;
+            if (link && row) row.scrollLeft += link.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - link.offsetWidth) / 2;
+          } : undefined}
         >{tab.label}</Link>
       ))}
     </nav>
