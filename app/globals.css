@@ -102,7 +102,8 @@ button:disabled { cursor: default; opacity: 0.6; }
 .grid-head .corner { background: var(--ground); align-self: stretch; display: flex; align-items: flex-end; }
 .plan-row > :first-child { background: #fff; }
 .day-head { min-height: 44px; display: flex; align-items: center; background: #fff; border-radius: 8px; padding: 8px 10px; font-weight: 700; font-size: 13px; }
-.site-head { background: #fff; border-radius: 8px; padding: 10px; }
+.site-head { background: #fff; border-radius: 8px; padding: 10px; cursor: grab; }
+.corner-hint { display: block; font-size: 12px; font-weight: 500; }
 .site-head .name { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 700; }
 .site-head .name a { color: inherit; padding: 6px 0; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
 .site-head .job { color: var(--muted); font-weight: 500; margin-top: 4px; }
